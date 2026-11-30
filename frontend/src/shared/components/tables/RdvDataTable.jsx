@@ -6,6 +6,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
  * Cada fila debe tener una clave única: rowKey admite un campo o una función.
  * toolbar permite insertar búsqueda, actualización u otras acciones.
  */
+
 export default function RdvDataTable({
   columns,
   data = [],

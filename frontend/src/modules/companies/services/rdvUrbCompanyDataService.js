@@ -1,4 +1,4 @@
-/** API de domicilios y personas relacionadas con empresas. */
+/** API de registros y relaciones empresariales. */
 
 import { rdvUrbApiClient } from "../../../core/http/rdvUrbApiClient.js";
 
@@ -55,12 +55,22 @@ function rdvUrbCreateCompanyCrud(resource) {
   };
 }
 
-export const rdvUrbCompanyAddressService = rdvUrbCreateCompanyCrud("company-addresses");
-export const rdvUrbCompanyPartnerService = rdvUrbCreateCompanyCrud("company-partners");
-export const rdvUrbCompanyRepresentativeService = rdvUrbCreateCompanyCrud("company-representatives");
+export const rdvUrbCompanyAddressService =
+  rdvUrbCreateCompanyCrud("company-addresses");
+
+export const rdvUrbCompanyPartnerService =
+  rdvUrbCreateCompanyCrud("company-partners");
+
+export const rdvUrbCompanyRepresentativeService =
+  rdvUrbCreateCompanyCrud("company-representatives");
+
+export const rdvUrbCompanyBankAccountService =
+  rdvUrbCreateCompanyCrud("company-bank-accounts");
+
 
 export const rdvUrbCompanyDataService = {
   addresses: rdvUrbCompanyAddressService,
   partners: rdvUrbCompanyPartnerService,
   representatives: rdvUrbCompanyRepresentativeService,
+  bankAccounts: rdvUrbCompanyBankAccountService,
 };

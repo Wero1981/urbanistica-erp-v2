@@ -24,6 +24,7 @@ import RdvUrbCompanyAddressesForm from "../components/data/forms/RdvUrbCompanyAd
 import RdvUrbCompanyPartnersForm from "../components/data/forms/RdvUrbCompanyPartnersForm.jsx";
 import RdvUrbCompanyRepresentativesForm from "../components/data/forms/RdvUrbCompanyRepresentativesForm.jsx";
 
+import RdvUrbCompanyBankAccountsForm from "../components/data/forms/RdvUrbCompanyBankAccountsForm.jsx";
 /**
  * Renderiza la edición de la empresa activa.
  *
@@ -62,16 +63,16 @@ export default function RdvUrbCompanyDataEditPage() {
   async function handleSave(payload) {
     const saved = await save(payload);
 
-  if (!saved) {
-    return false;
-  }
+    if (!saved) {
+      return false;
+    }
 
-  // Actualiza los datos compartidos de la empresa.
-  try {
-    await selectCompany(activeCompany.id);
-  } catch (error) {
-    console.error("No fue posible actualizar el contexto:", error);
-  }
+    // Actualiza los datos compartidos de la empresa.
+    try {
+      await selectCompany(activeCompany.id);
+    } catch (error) {
+      console.error("No fue posible actualizar el contexto:", error);
+    }
 
     advance();
 
@@ -193,6 +194,14 @@ export default function RdvUrbCompanyDataEditPage() {
 
           {activeTab === "representantes" && (
             <RdvUrbCompanyRepresentativesForm
+              companyId={company.id}
+              onComplete={advance}
+              onCancel={() => navigate("/datos")}
+            />
+          )}
+          {activeTab === "cuentas-bancarias" && (
+            <RdvUrbCompanyBankAccountsForm
+              key={company.id}
               companyId={company.id}
               onComplete={advance}
               onCancel={() => navigate("/datos")}
