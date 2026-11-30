@@ -1,0 +1,61 @@
+/**
+ * Vista de consulta de información general empresarial.
+ *
+ * @module modules/companies/components/data/views/RdvUrbCompanyGeneralView
+ */
+
+import RdvDataField from "../../../../../shared/components/ui/RdvDataField.jsx";
+
+/**
+ * Presenta los datos generales de una empresa.
+ *
+ * @param {Object} props
+ * @param {Object} props.company - Información empresarial.
+ * @returns {import("react").JSX.Element}
+ */
+export default function RdvUrbCompanyGeneralView({ company }) {
+  const companyType =
+    company.company_type === "fisica"
+      ? "Persona física"
+      : "Persona moral";
+
+  return (
+    <section className="rounded-2xl border border-slate-200 bg-white p-6">
+      <h2 className="text-lg font-semibold text-slate-900">
+        Información general
+      </h2>
+
+      <dl className="mt-6 grid gap-6 md:grid-cols-2">
+        <RdvDataField
+          label="Razón social o nombre completo"
+          value={company.name}
+        />
+
+        <RdvDataField
+          label="Tipo de contribuyente"
+          value={companyType}
+        />
+
+        <RdvDataField
+          label="Nombre comercial"
+          value={company.trade_name}
+        />
+
+        <RdvDataField
+          label="Actividad económica"
+          value={company.economic_activity}
+        />
+
+        <RdvDataField
+          label="Sitio web"
+          value={company.website}
+        />
+
+        <RdvDataField
+          label="Observaciones"
+          value={company.notes}
+        />
+      </dl>
+    </section>
+  );
+}

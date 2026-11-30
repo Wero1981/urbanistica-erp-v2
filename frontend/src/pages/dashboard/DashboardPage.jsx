@@ -9,13 +9,13 @@
 
 import { Link } from "react-router-dom";
 
-import PageHeader from "../../components/layout/PageHeader";
+import RdvPageHeader from "../../shared/components/layout/RdvPageHeader.jsx";
 
-import { useCompany } from "../../contexts/companies/companyContext";
-import { useAuth } from "../../contexts/authContext";
+import { useRdvUrbCompany } from "../../modules/companies/index.js";
+import { useRdvUrbAuth } from "../../core/auth/hooks/useRdvUrbAuth.js";
 
-import { navigation } from "../../config/navigation";
-import { canAccess, canWrite, roles } from "../../config/roles";
+import { RDV_URB_NAVIGATION } from "../../app/config/RDV_URB_NAVIGATION.js";
+import { rdvUrbCanAccess, rdvUrbCanWrite, RDV_URB_ROLES } from "../../core/permissions/RDV_URB_ROLES.js";
 
 /**
  * Renderiza el Dashboard de la empresa seleccionada.
@@ -23,22 +23,22 @@ import { canAccess, canWrite, roles } from "../../config/roles";
  * @returns {import("react").JSX.Element}
  */
 export default function DashboardPage() {
-  const { activeCompany } = useCompany();
-  const { role } = useAuth();
+  const { activeCompany } = useRdvUrbCompany();
+  const { role } = useRdvUrbAuth();
 
   const companyName =
     activeCompany?.trade_name || activeCompany?.name || "Empresa";
 
-  const modules = navigation.filter(
+  const modules = RDV_URB_NAVIGATION.filter(
     (item) =>
       item.group === "workspace" &&
       item.key !== "dashboard" &&
-      canAccess(role, item.key)
+      rdvUrbCanAccess(role, item.key)
   );
 
   return (
     <div className="space-y-7">
-      <PageHeader
+      <RdvPageHeader
         title="Dashboard"
         description={companyName}
       />
@@ -54,9 +54,9 @@ export default function DashboardPage() {
         </p>
 
         <p className="mt-2 text-sm text-white/80">
-          {roles[role] || role}
+          {RDV_URB_ROLES[role] || role}
           {" · "}
-          {canWrite(role)
+          {rdvUrbCanWrite(role)
             ? "Perfil con permisos de captura"
             : "Perfil de solo consulta"}
         </p>
