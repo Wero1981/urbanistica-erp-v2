@@ -7,3 +7,4 @@ from .partner import CompanyPartner
 from .contact import CompanyContact
 from .representative import CompanyRepresentative
 from .document import CompanyDocument
+from .bank_account import CompanyBankAccount

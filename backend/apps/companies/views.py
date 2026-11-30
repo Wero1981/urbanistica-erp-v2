@@ -1,8 +1,21 @@
 from rest_framework.viewsets import ModelViewSet
-from .models import Company, CompanyAddress, CompanyPartner, CompanyRepresentative
+from rest_framework.exceptions import ValidationError
+
+from apps.properties.services.company_context import get_active_company
+
+from .models import (
+    Company,
+    CompanyAddress,
+    CompanyBankAccount,
+    CompanyPartner,
+    CompanyRepresentative,
+)
+
 from .permissions import CompanyPermission
+
 from .serializers import (
     CompanyAddressSerializer,
+    CompanyBankAccountSerializer,
     CompanyPartnerSerializer,
     CompanyRepresentativeSerializer,
     CompanySerializer,
@@ -55,3 +68,53 @@ class CompanyRepresentativeViewSet(CompanyRelationViewSet):
 
     queryset = CompanyRepresentative.objects.select_related("company", "person").all()
     serializer_class = CompanyRepresentativeSerializer
+
+class CompanyBankAccountViewSet(CompanyRelationViewSet):
+    """CRUD de cuentas bancarias de la empresa activa."""
+
+    queryset = CompanyBankAccount.objects.select_related("company").all()
+
+    serializer_class = CompanyBankAccountSerializer
+
+    def get_queryset(self):
+        """Limita las consultas a la empresa activa."""
+
+        company = get_active_company(self.request)
+
+        return super().get_queryset().filter(
+            company_id=company.pk,
+        )
+
+    def perform_create(self, serializer):
+        """Registra una cuenta únicamente en la empresa activa."""
+
+        company = get_active_company(self.request)
+
+        self.validate_company(serializer, company)
+
+        serializer.save(company=company)
+
+    def perform_update(self, serializer):
+        """Actualiza una cuenta perteneciente a la empresa activa."""
+
+        company = get_active_company(self.request)
+
+        self.validate_company(serializer, company)
+
+        serializer.save(company=company)
+
+    def validate_company(self, serializer, company):
+        """Comprueba que la empresa enviada coincida con la activa."""
+
+        submitted_company = serializer.validated_data.get("company")
+
+        if (
+            submitted_company is not None
+            and submitted_company.pk != company.pk
+        ):
+            raise ValidationError({
+                "company": (
+                    "La empresa indicada no coincide "
+                    "con la empresa activa."
+                )
+            })

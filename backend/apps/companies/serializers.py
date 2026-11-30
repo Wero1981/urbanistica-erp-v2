@@ -6,11 +6,13 @@ from django.db import transaction
 from .models import (
     Company,
     CompanyAddress,
+    CompanyBankAccount,
     CompanyPartner,
     CompanyRepresentative,
     Person,
 )
 
+from .models.bank_account import validate_card_number
 
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
@@ -123,3 +125,124 @@ class CompanyRepresentativeSerializer(PersonRelationSerializer):
             "is_active", "created_at", "updated_at",
         )
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
+class CompanyBankAccountSerializer(serializers.ModelSerializer):
+    """Serializa las cuentas bancarias asociadas a una empresa activa."""
+
+    company = serializers.PrimaryKeyRelatedField(
+        queryset=Company.objects.filter(is_active=True),
+    )
+
+    # Número completo de tarjeta utilizado únicamente para validación.
+    card_number = serializers.CharField(
+        max_length=19,
+        required=False,
+        allow_blank=True,
+        write_only=True,
+        validators=[validate_card_number],
+    )
+
+    class Meta:
+        model = CompanyBankAccount
+
+        fields = (
+            "id",
+            "company",
+            "bank_name",
+            "account_holder",
+            "account_number",
+            "clabe",
+            "card_number",
+            "card_last_four",
+            "currency",
+            "alias",
+            "notes",
+            "is_active",
+            "created_at",
+            "updated_at",
+        )
+
+        read_only_fields = (
+            "id",
+            "card_last_four",
+            "is_active",
+            "created_at",
+            "updated_at",
+        )
+
+        # La validación de duplicados se realiza después
+        # de normalizar los campos.
+        validators = []
+
+    def validate_bank_name(self, value):
+        """Normaliza el nombre de la institución bancaria."""
+
+        return " ".join(value.split()).upper()
+
+    def validate_account_holder(self, value):
+        """Normaliza el nombre del titular."""
+
+        return " ".join(value.split()).upper()
+
+    def validate_currency(self, value):
+        """Normaliza el código de moneda."""
+
+        return value.strip().upper()
+
+    def validate(self, attrs):
+        """Valida la empresa y evita cuentas bancarias duplicadas."""
+
+        instance = self.instance
+
+        company = attrs.get(
+            "company",
+            getattr(instance, "company", None),
+        )
+
+        bank_name = attrs.get(
+            "bank_name",
+            getattr(instance, "bank_name", ""),
+        )
+
+        account_number = attrs.get(
+            "account_number",
+            getattr(instance, "account_number", ""),
+        )
+
+        # Verificar que la empresa se encuentre activa.
+        if company is None or not company.is_active:
+            raise serializers.ValidationError({
+                "company": "La empresa debe encontrarse activa."
+            })
+
+        # Impedir que una cuenta sea transferida a otra empresa.
+        if instance is not None and company.pk != instance.company_id:
+            raise serializers.ValidationError({
+                "company": "No se puede cambiar la empresa de una cuenta bancaria."
+            })
+
+        # Buscar cuentas bancarias duplicadas.
+        queryset = CompanyBankAccount.objects.filter(
+            company=company,
+            bank_name__iexact=bank_name,
+            account_number=account_number,
+        )
+
+        # Excluir el registro actual durante una actualización.
+        if instance is not None:
+            queryset = queryset.exclude(pk=instance.pk)
+
+        if queryset.exists():
+            raise serializers.ValidationError({
+                "account_number": (
+                    "Esta cuenta bancaria ya se encuentra registrada "
+                    "en la empresa."
+                )
+            })
+
+        # Extraer el número completo de tarjeta sin persistirlo.
+        card_number = attrs.pop("card_number", None)
+
+        if card_number is not None:
+            attrs["card_last_four"] = card_number[-4:] if card_number else ""
+
+        return attrs
