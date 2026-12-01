@@ -1,9 +1,9 @@
 /**
  * Servicio de administracion de empresas.
- * 
- * Centraliza las peticiones HTTP relacionadas con 
+ *
+ * Centraliza las peticiones HTTP relacionadas con
  * el registro, cosulta y actulización de empresas.
- * 
+ *
  * @module modules/companies/services/rdvUrbCompanyService
  * @author Urbanística
  * @license MIT
@@ -12,19 +12,21 @@
 import { rdvUrbApiClient } from "../../../core/http/rdvUrbApiClient.js";
 
 /**
- * 
+ *
  * Obtiene la lista de empresas activas disponibles para el usuario.
- * 
+ *
  * @returns {Promise<{companies: Array}>} Un objeto con la lista de empresas activas.
- * @throws {Error} Si ocurre un error en la petición o la respuesta es inválida. 
+ * @throws {Error} Si ocurre un error en la petición o la respuesta es inválida.
  */
 export async function rdvUrbGetCompanies() {
   const companies = [];
   let page = 1;
   let next;
   do {
+
     const { data } = await rdvUrbApiClient.get('/companies/', { params: { page } });
     const rows = Array.isArray(data) ? data : data.results;
+
     if (!Array.isArray(rows)) throw new Error('Respuesta de empresas inválida.');
     companies.push(...rows.filter((company) => company.is_active !== false));
     next = data.next;
@@ -72,18 +74,18 @@ export async function rdvUrbCreateCompany(payload) {
 }
 
 /**
- * 
+ *
  * Actuliza parcialmente la informacion de una empresa.
- * 
- * utiliza PATCH para modificar unicamente los campos 
+ *
+ * utiliza PATCH para modificar unicamente los campos
  * proporcionado, conservando el rsto de la informacion
- * 
+ *
  * @async
  * @param {string|number} id - El ID de la empresa a actualizar.
  * @param {Object} payload - Información a actualizar de la empresa.
  * @returns {Promise<Object>} Empresa actualizada por el backend.
  * @throws {Error} Si la API rechaza la solicitud o la empresa no está disponible.
- * 
+ *
  */
 
 export async function rdvUrbUpdateCompany(id, payload) {

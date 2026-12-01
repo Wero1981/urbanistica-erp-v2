@@ -1,32 +1,46 @@
 /**
+ * Configuración y navegación de pestañas empresariales.
  *
- * Configuracion y navegacion de pestañas para empresariales
+ * Integra los accesos rápidos de teclado con las
+ * secciones del módulo de datos empresariales.
  *
  * @module modules/companies/components/data/RdvUrbCompanyDataTabs
  */
-import RdvTabs from "../../../../shared/components/ui/RdvTabs.jsx";
-import { RDV_URB_COMPANY_DATA_TABS } from "../../config/RDV_URB_COMPANY_DATA_TABS.js";
-/**
- * Sección de pestañas para la ficha empresarial.
- *
- * @param {Object} props
- * @param {import("react").JSX.Element} props.children - Contenido de la pestaña activa.
- * @returns {import("react").JSX.Element}
- */
 
+import RdvTabs from "../../../../shared/components/ui/RdvTabs.jsx";
+
+import {
+  useRdvUrbSectionShortcuts,
+} from "../../../../core/navigation/hooks/useRdvUrbSectionShortcuts.js";
+
+import {
+  RDV_URB_COMPANY_DATA_TABS,
+} from "../../config/RDV_URB_COMPANY_DATA_TABS.js";
 
 /**
  * Renderiza las pestañas del módulo Datos.
  *
  * @param {Object} props
- * @param {string} props.value - Pestaña seleccionada.
- * @param {(key: string) => void} props.onChange - Cambio de pestaña.
- * @returns {import("react").JSX.Element}
+ * @param {string} props.value
+ * @param {Function} props.onChange
  */
-export default function RdvUrbCompanyDataTabs({ value, onChange }) {
+export default function RdvUrbCompanyDataTabs({
+  value,
+  onChange,
+}) {
+  /**
+   * Registrar los accesos rápidos y obtener
+   * los indicadores de navegación.
+   */
+  const tabs = useRdvUrbSectionShortcuts({
+    id: "companies.data",
+    items: RDV_URB_COMPANY_DATA_TABS,
+    onChange,
+  });
+
   return (
     <RdvTabs
-      items={RDV_URB_COMPANY_DATA_TABS}
+      items={tabs}
       value={value}
       onChange={onChange}
     />
