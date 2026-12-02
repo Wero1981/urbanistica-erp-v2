@@ -1,141 +1,54 @@
-/** Listado de inmuebles de la empresa activa. */
-
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Link } from "react-router-dom";
-import { House, Plus } from "lucide-react";
-
+/** Listados patrimoniales con consulta accesible a todos los roles autorizados. */
+import { useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
 import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
 import { useRdvUrbCompany } from "../../companies/index.js";
 import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 import RdvDataTable from "../../../shared/components/tables/RdvDataTable.jsx";
 import RdvPageHeader from "../../../shared/components/layout/RdvPageHeader.jsx";
 import RdvInput from "../../../shared/components/ui/RdvInput.jsx";
-import { rdvUrbPropertyApiError, rdvUrbPropertyService } from "../services/rdvUrbPropertyService.js";
+import useRdvUrbPropertyList from "../hooks/useRdvUrbPropertyList.js";
+import useRdvUrbPropertyShortcuts from "../hooks/useRdvUrbPropertyShortcuts.js";
 
-/** Renderiza búsqueda, tabla y acciones del inventario inmobiliario. */
-export default function RdvUrbPropertyListPage() {
-  const { role } = useRdvUrbAuth();
+export default function RdvUrbPropertyListPage({ category = "property" }) {
   const { activeCompany } = useRdvUrbCompany();
-  const companyId = activeCompany?.id;
-  const [properties, setProperties] = useState([]);
-  const [types, setTypes] = useState([]);
+  return <RdvUrbPropertyListScreen key={`${activeCompany?.id}-${category}`} companyId={activeCompany?.id} category={category} />;
+}
+function RdvUrbPropertyListScreen({ companyId, category }) {
+  const { role } = useRdvUrbAuth();
+  const navigate = useNavigate();
+  const { records, types, loading, error, busy, remove, retry } = useRdvUrbPropertyList(companyId, category);
   const [search, setSearch] = useState("");
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-
-  const load = useCallback(async () => {
-    if (!companyId) return;
-    setLoading(true);
-    setError("");
-    try {
-      const [propertyRows, typeRows] = await Promise.all([
-        rdvUrbPropertyService.list(companyId),
-        rdvUrbPropertyService.listTypes(companyId),
-      ]);
-      setProperties(propertyRows);
-      setTypes(typeRows);
-    } catch (requestError) {
-      setError(rdvUrbPropertyApiError(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [companyId]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-
-  const typeNames = useMemo(
-    () => new Map(types.map((type) => [String(type.id), type.name])),
-    [types],
-  );
-  const filtered = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("es-MX");
-    if (!query) return properties;
-    return properties.filter((property) => [
-      property.asset.code,
-      property.asset.name,
-      property.street,
-      property.neighborhood,
-      property.municipality,
-      typeNames.get(String(property.property_type)),
-    ].some((value) => String(value ?? "").toLocaleLowerCase("es-MX").includes(query)));
-  }, [properties, search, typeNames]);
-
-  async function remove(property) {
-    if (!window.confirm(`¿Desea dar de baja ${property.asset.name}?`)) return;
-    try {
-      await rdvUrbPropertyService.remove(companyId, property.id);
-      await load();
-    } catch (requestError) {
-      setError(rdvUrbPropertyApiError(requestError));
-    }
-  }
-
-  const columns = [
+  const vehicle = category === "vehicle";
+  const plural = vehicle ? "Vehículos" : "Inmuebles";
+  const singular = vehicle ? "vehículo" : "inmueble";
+  const base = `/propiedades/${vehicle ? "vehiculos" : "inmuebles"}`;
+  const canWrite = rdvUrbCanWrite(role);
+  const typeNames = new Map(types.map((type) => [String(type.id), type.name]));
+  useRdvUrbPropertyShortcuts({ onNew: canWrite ? () => navigate(`${base}/nuevo`) : undefined, onCancel: () => navigate("/propiedades"), busy });
+  const query = search.trim().toLocaleLowerCase("es-MX");
+  const filtered = records.filter((row) => [row.asset?.code, row.asset?.name, typeNames.get(String(row.property_type)), row.street, row.neighborhood, row.municipality, row.brand, row.model, row.vin, row.plates].some((value) => String(value ?? "").toLocaleLowerCase("es-MX").includes(query)));
+  const columns = vehicle ? [
+    { key: "brand", header: "Marca" }, { key: "model", header: "Línea / modelo" },
+    { key: "year", header: "Año" }, { key: "vin", header: "NIV" }, { key: "plates", header: "Placas" },
+  ] : [
     { key: "code", header: "Código", render: (row) => row.asset.code },
     { key: "name", header: "Inmueble", render: (row) => row.asset.name },
     { key: "type", header: "Tipo", render: (row) => typeNames.get(String(row.property_type)) ?? "—" },
-    {
-      key: "address",
-      header: "Ubicación",
-      render: (row) => [row.street, row.exterior_number, row.neighborhood, row.municipality]
-        .filter(Boolean).join(", ") || "—",
-    },
-    { key: "land_area", header: "Terreno (m²)", render: (row) => row.land_area ?? "—" },
-    {
-      key: "actions",
-      header: "Acciones",
-      render: (row) => (
-        <div className="flex gap-2">
-          {rdvUrbCanWrite(role) && (
-            <Link to={`/propiedades/inmuebles/${row.id}/editar`} className="rounded-lg border border-slate-300 px-3 py-1.5 text-sm">
-              Editar
-            </Link>
-          )}
-          {role === "administrador" && (
-            <button type="button" onClick={() => remove(row)} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700">
-              Dar de baja
-            </button>
-          )}
-        </div>
-      ),
-    },
+    { key: "address", header: "Ubicación", render: (row) => [row.street, row.exterior_number, row.neighborhood, row.municipality].filter(Boolean).join(", ") || "—" },
+    { key: "land_area", header: "Superficie (m²)" },
   ];
-
-  return (
-    <div className="space-y-6">
-      <RdvPageHeader
-        title="Inmuebles"
-        description="Inventario inmobiliario de la empresa activa."
-        actions={rdvUrbCanWrite(role) ? (
-          <Link to="/propiedades/inmuebles/nuevo" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white">
-            <Plus size={18} /> Nuevo inmueble
-          </Link>
-        ) : null}
-      />
-
-      <RdvDataTable
-        columns={columns}
-        data={filtered}
-        loading={loading}
-        error={error}
-        caption="Inmuebles registrados"
-        emptyIcon={<House size={28} />}
-        emptyTitle={search ? "No se encontraron inmuebles" : "No hay inmuebles registrados"}
-        emptyDescription={search ? "Pruebe con otro término." : "Registre el primer inmueble de la empresa."}
-        toolbar={(
-          <RdvInput
-            id="property-search"
-            type="search"
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por código, nombre, tipo o ubicación"
-            className="sm:max-w-md"
-          />
-        )}
-      />
-    </div>
-  );
+  columns.push({ key: "actions", header: "Acciones", render: (row) => <div className="flex flex-wrap gap-2">
+    <Link to={`${base}/${row.id}`} className="rounded-lg border px-3 py-1.5 text-sm">Ver información</Link>
+    {canWrite && <Link to={`${base}/${row.id}/editar`} className="rounded-lg border px-3 py-1.5 text-sm">Editar</Link>}
+    {role === "administrador" && <button type="button" disabled={busy} onClick={() => remove(row)} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700">Dar de baja</button>}
+  </div> });
+  return <main className="space-y-6">
+    <Link to="/propiedades" className="text-sm text-slate-600">← Volver a Propiedades</Link>
+    <RdvPageHeader title={plural} description="Patrimonio de la empresa activa." actions={canWrite && <Link to={`${base}/nuevo`} aria-keyshortcuts="Alt+n" className="rounded-xl bg-slate-900 px-5 py-3 text-sm text-white">Nuevo {singular} <kbd>Alt+N</kbd></Link>} />
+    <RdvDataTable columns={columns} data={filtered} loading={loading} error={error} caption={`${plural} registrados`} emptyTitle={query ? `No se encontraron ${plural.toLowerCase()}` : `No hay ${plural.toLowerCase()} registrados`} toolbar={<>
+      <RdvInput id="property-search" type="search" aria-label={`Buscar ${plural.toLowerCase()}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={vehicle ? "Buscar por marca, modelo, NIV o placas" : "Buscar por código, nombre, tipo o ubicación"} className="sm:max-w-md" />
+      {error && <button type="button" disabled={loading} onClick={retry} className="rounded-xl border px-4 py-2 text-sm">Reintentar</button>}
+    </>} />
+  </main>;
 }

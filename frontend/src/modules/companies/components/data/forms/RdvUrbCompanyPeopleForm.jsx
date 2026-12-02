@@ -1,6 +1,7 @@
 /** Formulario reutilizable para socios y representantes legales. */
 
 import { useMemo, useState } from "react";
+import RdvUrbCompanyDocuments from "../RdvUrbCompanyDocuments.jsx";
 
 import { rdvUrbApiError } from "../../../../../core/http/rdvUrbApiClient.js";
 import { useRdvUrbAuth } from "../../../../../core/auth/hooks/useRdvUrbAuth.js";
@@ -41,17 +42,18 @@ function rdvUrbGetCompanyPersonName(person) {
  * @param {() => void} props.onComplete - Avanza después de guardar.
  * @param {() => void} props.onCancel - Cancela la captura.
  */
-export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onComplete, onCancel }) {
+export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onComplete }) {
   const { role } = useRdvUrbAuth();
   const { records, loading, error, setError, reload } = useRdvUrbCompanyRecords(companyId, service);
   const [form, setForm] = useState(() => rdvUrbCreateEmptyCompanyPersonRecord(kind));
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
   const partner = kind === "partner";
-  const [showForm, setShowForm] = useState(!partner);
+  const [showForm, setShowForm] = useState(false);
   const [search, setSearch] = useState("");
-  const [partnerSaved, setPartnerSaved] = useState(false);
-  const plural = partner ? "Socios" : "Representantes";
+  const [recordSaved, setRecordSaved] = useState(false);
+  const plural = partner ? "socios" : "representantes legales";
+  const [documentRecord, setDocumentRecord] = useState(null);
   const singular = partner ? "socio" : "representante";
 
   function change(event) {
@@ -71,7 +73,8 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
     setForm(rdvUrbCreateEmptyCompanyPersonRecord(kind));
     setEditingId(null);
     setError("");
-    if (partner) setShowForm(false);
+    setShowForm(false);
+    setDocumentRecord(null);
   }
 
   function edit(record) {
@@ -79,6 +82,7 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
     setEditingId(record.id);
     setError("");
     setShowForm(true);
+    if (!partner) setDocumentRecord(record);
   }
 
   async function save() {
@@ -91,12 +95,14 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
       for (const key of ["contribution_amount", "start_date", "end_date"]) {
         if (key in payload && payload[key] === "") payload[key] = null;
       }
-      if (editingId) await service.update(companyId, editingId, payload);
-      else await service.create(companyId, payload);
+      const savedRecord = editingId
+        ? await service.update(companyId, editingId, payload)
+        : await service.create(companyId, payload);
       await reload();
       reset();
-      if (partner) setPartnerSaved(true);
-      else onComplete();
+      setRecordSaved(true);
+      if (!partner) setDocumentRecord(savedRecord);
+
     } catch (requestError) {
       setError(rdvUrbApiError(requestError));
     } finally {
@@ -113,7 +119,7 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
     ));
   }, [records, search]);
 
-  const partnerColumns = [
+  const columns = [
     {
       key: "name",
       header: "Nombre/Razón social",
@@ -124,23 +130,30 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
       header: "RFC",
       render: (record) => record.person.rfc || "—",
     },
-    {
-      key: "ownership_percentage",
-      header: "Participación (%)",
-    },
+    partner
+      ? { key: "ownership_percentage", header: "Participación (%)" }
+      : { key: "position", header: "Cargo" },
     {
       key: "actions",
       header: "Acciones",
       render: (record) => (
         <div className="flex gap-2">
-          <button type="button" onClick={() => edit(record)} className="rounded-lg border px-3 py-1.5 text-sm">
+          <button type="button" disabled={saving} onClick={() => edit(record)} className="rounded-lg border px-3 py-1.5 text-sm">
             Editar
           </button>
+          {!partner && <button
+            type="button"
+            disabled={saving}
+            onClick={() => { reset(); setDocumentRecord(record); }}
+            className="rounded-lg border px-3 py-1.5 text-sm"
+          >
+            Documentos
+          </button>}
           <button
             type="button"
             onClick={() => remove(record.id)}
-            disabled={role !== "administrador"}
-            title={role !== "administrador" ? "Sólo el administrador puede eliminar socios." : undefined}
+            disabled={saving || role !== "administrador"}
+            title={role !== "administrador" ? `Sólo el administrador puede eliminar ${plural}.` : undefined}
             className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700 disabled:cursor-not-allowed disabled:opacity-40"
           >
             Eliminar
@@ -151,31 +164,35 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
   ];
 
   async function remove(id) {
+    if (saving || role !== "administrador") return;
     if (!window.confirm(`¿Desea eliminar este ${singular}?`)) return;
+    setSaving(true);
     try {
       await service.remove(companyId, id);
-      if (editingId === id) reset();
+      if (editingId === id || documentRecord?.id === id) reset();
       await reload();
     } catch (requestError) {
       setError(rdvUrbApiError(requestError));
+    } finally {
+      setSaving(false);
     }
   }
 
   return (
     <div className="space-y-8">
-      {partner ? (
-        <RdvDataTable
-          columns={partnerColumns}
+      <RdvDataTable
+          columns={columns}
           data={filteredRecords}
-          caption="Socios registrados"
+          caption={partner ? "Socios registrados" : "Representantes legales registrados"}
           loading={loading}
           error={error}
-          emptyTitle={search ? "No se encontraron socios" : "No hay socios registrados"}
-          emptyDescription={search ? "Pruebe con otro nombre o RFC." : "Use Agregar socio para capturar el primero."}
+          emptyTitle={search ? `No se encontraron ${plural}` : `No hay ${plural} registrados`}
+          emptyDescription={search ? "Pruebe con otro nombre o RFC." : `Use Agregar ${singular} para capturar el primero.`}
           toolbar={(
             <>
               <RdvInput
-                id="partner-search"
+                id={`${kind}-search`}
+                aria-label={`Buscar ${plural} por nombre o RFC`}
                 type="search"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
@@ -184,50 +201,26 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
               />
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => {
                   reset();
                   setShowForm(true);
                 }}
                 className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white"
               >
-                {partnerSaved ? "Agregar otro socio" : "Agregar socio"}
+                {`Agregar ${recordSaved ? "otro " : ""}${singular}`}
               </button>
             </>
           )}
         />
-      ) : (
-        <section>
-          <h2 className="text-lg font-semibold">{plural} registrados</h2>
-          {loading && <p className="mt-3 text-sm text-slate-500">Cargando registros...</p>}
-          {!loading && records.length === 0 && <p className="mt-3 text-sm text-slate-500">No hay registros capturados.</p>}
-          <div className="mt-4 grid gap-3">
-            {records.map((record) => (
-              <article key={record.id} className="rounded-xl border border-slate-200 p-4">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <p className="font-medium">{rdvUrbGetCompanyPersonName(record.person)}</p>
-                    <p className="text-sm text-slate-600">{record.position}</p>
-                  </div>
-                  <div className="flex gap-2">
-                    <button type="button" onClick={() => edit(record)} className="rounded-lg border px-3 py-1.5 text-sm">Editar</button>
-                    {role === "administrador" && <button type="button" onClick={() => remove(record.id)} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700">Eliminar</button>}
-                  </div>
-                </div>
-              </article>
-            ))}
-          </div>
-        </section>
-      )}
-
-      {!partner && error && <p role="alert" className="rounded-xl bg-red-50 p-4 text-red-700">{error}</p>}
 
       {showForm && <RdvForm
         title={`${editingId ? "Editar" : "Agregar"} ${singular}`}
         description="Capture los datos personales y los detalles de la relación empresarial."
         onSubmit={save}
-        onCancel={partner || editingId ? reset : onCancel}
+        onCancel={reset}
         saving={saving}
-        submitLabel={partner ? (editingId ? "Guardar socio" : "Agregar socio") : `${editingId ? "Guardar" : "Agregar"} y continuar`}
+        submitLabel={partner ? (editingId ? "Guardar socio" : "Agregar socio") : `${editingId ? "Guardar" : "Agregar"} representante`}
       >
         <div className="grid gap-6 md:grid-cols-2">
           <RdvFormField id={`${kind}-person-type`} label="Tipo de persona" required>
@@ -305,7 +298,17 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
         </div>
       </RdvForm>}
 
-      {partner && (
+      {!partner && documentRecord && (
+        <section className="rounded-xl border border-slate-200 p-4" aria-label="Documentos del representante">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">Documentos de {rdvUrbGetCompanyPersonName(documentRecord.person)}</h2>
+            <button type="button" onClick={() => setDocumentRecord(null)} className="rounded-lg border px-3 py-1.5 text-sm">Cerrar documentos</button>
+          </div>
+          <RdvUrbCompanyDocuments key={documentRecord.id} companyId={companyId} representativeId={documentRecord.id} />
+        </section>
+      )}
+
+      {(
         <div className="flex justify-end border-t border-slate-200 pt-6">
           <button
             type="button"
@@ -313,7 +316,7 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
             disabled={saving}
             className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50"
           >
-            Guardar y continuar
+            Continuar
           </button>
         </div>
       )}

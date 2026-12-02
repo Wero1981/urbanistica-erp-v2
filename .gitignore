@@ -71,3 +71,6 @@ storage/*
 tmp/
 temp/
 *.tmpbackend/app/locations/management/commands/CPdescarga.txt
+
+# Adjuntos privados de M01
+backend/private/

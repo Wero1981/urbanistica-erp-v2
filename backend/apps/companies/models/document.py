@@ -1,14 +1,17 @@
 
 """Documentos asociados a empresas."""
 
+from uuid import uuid4
+
 from django.conf import settings
 from django.db import models
+from ..services.documents import CompanyDocumentStorage
 
 
 def company_document_path(instance, filename):
     """Organiza los archivos por empresa."""
 
-    return f"companies/{instance.company_id}/documents/{filename}"
+    return f"companies/{instance.company_id}/documents/{uuid4().hex}/{filename}"
 
 
 class CompanyDocument(models.Model):
@@ -19,6 +22,9 @@ class CompanyDocument(models.Model):
         PODER = "poder", "Poder notarial"
         IDENTIFICACION = "identificacion", "Identificación"
         COMPROBANTE = "comprobante", "Comprobante de domicilio"
+        ASAMBLEA = "asamblea", "Acta de asamblea"
+        FIEL = "fiel", "FIEL"
+        SELLO = "sello", "Sello fiscal"
         OTRO = "otro", "Otro"
 
     company = models.ForeignKey(
@@ -26,6 +32,13 @@ class CompanyDocument(models.Model):
         on_delete=models.CASCADE,
         related_name="documents",
     )
+
+    representative = models.ForeignKey(
+        "companies.CompanyRepresentative", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="documents",
+    )
+    valid_from = models.DateTimeField(null=True, blank=True)
+    valid_until = models.DateTimeField(null=True, blank=True)
 
     document_type = models.CharField(
         max_length=30,
@@ -36,6 +49,7 @@ class CompanyDocument(models.Model):
 
     file = models.FileField(
         upload_to=company_document_path,
+        storage=CompanyDocumentStorage(),
     )
 
     description = models.TextField(blank=True)

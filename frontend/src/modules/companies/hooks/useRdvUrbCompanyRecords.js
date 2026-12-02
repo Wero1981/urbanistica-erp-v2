@@ -33,5 +33,5 @@ export default function useRdvUrbCompanyRecords(companyId, service) {
     return () => clearTimeout(timer);
   }, [reload]);
 
-  return { records, loading, error, setError, reload };
+  return { records, setRecords, loading, error, setError, reload };
 }

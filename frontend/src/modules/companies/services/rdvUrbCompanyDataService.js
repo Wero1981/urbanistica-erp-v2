@@ -74,3 +74,23 @@ export const rdvUrbCompanyDataService = {
   representatives: rdvUrbCompanyRepresentativeService,
   bankAccounts: rdvUrbCompanyBankAccountService,
 };
+
+/** Adjuntos privados: las descargas conservan JWT y empresa explícita. */
+export const rdvUrbCompanyDocumentService = {
+  list: (companyId) => rdvUrbListCompanyRecords("company-documents", companyId),
+  async create(companyId, { file, document_type, representative, title }) {
+    const payload = new FormData();
+    payload.append("company", companyId);
+    payload.append("file", file);
+    payload.append("document_type", document_type);
+    payload.append("title", title);
+    if (representative != null) payload.append("representative", representative);
+    const { data } = await rdvUrbApiClient.post("/company-documents/", payload, { companyId });
+    return data;
+  },
+  remove: (companyId, id) => rdvUrbRemoveCompanyRecord("company-documents", companyId, id),
+  async download(companyId, id) {
+    const { data } = await rdvUrbApiClient.get(`/company-documents/${encodeURIComponent(id)}/download/`, { companyId, responseType: "blob" });
+    return data;
+  },
+};

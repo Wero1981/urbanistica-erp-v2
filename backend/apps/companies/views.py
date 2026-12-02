@@ -1,5 +1,9 @@
+from pathlib import Path
+
+from django.http import FileResponse
+from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
-from rest_framework.exceptions import ValidationError
+from rest_framework.exceptions import NotFound, ValidationError
 
 from apps.properties.services.company_context import get_active_company
 
@@ -7,6 +11,7 @@ from .models import (
     Company,
     CompanyAddress,
     CompanyBankAccount,
+    CompanyDocument,
     CompanyPartner,
     CompanyRepresentative,
 )
@@ -16,6 +21,7 @@ from .permissions import CompanyPermission
 from .serializers import (
     CompanyAddressSerializer,
     CompanyBankAccountSerializer,
+    CompanyDocumentSerializer,
     CompanyPartnerSerializer,
     CompanyRepresentativeSerializer,
     CompanySerializer,
@@ -38,11 +44,45 @@ class CompanyRelationViewSet(ModelViewSet):
     permission_classes = (CompanyPermission,)
 
     def get_queryset(self):
-        queryset = super().get_queryset().filter(is_active=True)
+        queryset = super().get_queryset().filter(is_active=True, company=get_active_company(self.request))
         company_id = self.request.query_params.get("company")
         if company_id:
             queryset = queryset.filter(company_id=company_id)
         return queryset
+
+    def perform_create(self, serializer):
+        """Registra un registro únicamente en la empresa activa."""
+
+        company = get_active_company(self.request)
+
+        self.validate_company(serializer, company)
+
+        serializer.save(company=company)
+
+    def perform_update(self, serializer):
+        """Actualiza un registro perteneciente a la empresa activa."""
+
+        company = get_active_company(self.request)
+
+        self.validate_company(serializer, company)
+
+        serializer.save(company=company)
+
+    def validate_company(self, serializer, company):
+        """Comprueba que la empresa enviada coincida con la activa."""
+
+        submitted_company = serializer.validated_data.get("company")
+
+        if (
+            submitted_company is not None
+            and submitted_company.pk != company.pk
+        ):
+            raise ValidationError({
+                "company": (
+                    "La empresa indicada no coincide "
+                    "con la empresa activa."
+                )
+            })
 
     def perform_destroy(self, instance):
         instance.is_active = False
@@ -76,45 +116,32 @@ class CompanyBankAccountViewSet(CompanyRelationViewSet):
 
     serializer_class = CompanyBankAccountSerializer
 
-    def get_queryset(self):
-        """Limita las consultas a la empresa activa."""
 
-        company = get_active_company(self.request)
 
-        return super().get_queryset().filter(
-            company_id=company.pk,
-        )
+class CompanyDocumentViewSet(CompanyRelationViewSet):
+    """Carga, consulta, descarga privada y baja lógica de documentos."""
+    queryset = CompanyDocument.objects.select_related("company", "representative").all()
+    serializer_class = CompanyDocumentSerializer
+    http_method_names = ["get", "post", "delete", "head", "options"]
 
     def perform_create(self, serializer):
-        """Registra una cuenta únicamente en la empresa activa."""
-
         company = get_active_company(self.request)
-
         self.validate_company(serializer, company)
+        serializer.save(company=company, uploaded_by=self.request.user)
 
-        serializer.save(company=company)
 
-    def perform_update(self, serializer):
-        """Actualiza una cuenta perteneciente a la empresa activa."""
+    def perform_destroy(self, instance):
+        instance.is_active = False
+        instance.save(update_fields=("is_active",))
 
-        company = get_active_company(self.request)
-
-        self.validate_company(serializer, company)
-
-        serializer.save(company=company)
-
-    def validate_company(self, serializer, company):
-        """Comprueba que la empresa enviada coincida con la activa."""
-
-        submitted_company = serializer.validated_data.get("company")
-
-        if (
-            submitted_company is not None
-            and submitted_company.pk != company.pk
-        ):
-            raise ValidationError({
-                "company": (
-                    "La empresa indicada no coincide "
-                    "con la empresa activa."
-                )
-            })
+    @action(detail=True, methods=["get"])
+    def download(self, request, pk=None):
+        document = self.get_object()
+        try:
+            stream = document.file.open("rb")
+        except FileNotFoundError as exc:
+            raise NotFound("El archivo no está disponible en el almacenamiento.") from exc
+        response = FileResponse(stream, as_attachment=True, filename=Path(document.file.name).name)
+        response["Cache-Control"] = "private, no-store"
+        response["X-Content-Type-Options"] = "nosniff"
+        return response

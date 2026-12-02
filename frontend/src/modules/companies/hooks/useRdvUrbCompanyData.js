@@ -88,7 +88,7 @@ export default function useRdvUrbCompanyData(companyId) {
   }
 
   return {
-    company,
+    company: String(company?.id) === String(companyId) ? company : null,
     loading,
     saving,
     error,

@@ -249,14 +249,14 @@ function RdvUrbCompanyDataEditRoute() {
 }
 
 /** Protege el alta y edición de inmuebles para roles de escritura. */
-function RdvUrbPropertyWriteRoute() {
+function RdvUrbPropertyWriteRoute({ category = "property" }) {
   const { role } = useRdvUrbAuth();
 
   if (!rdvUrbCanWrite(role)) {
-    return <Navigate to="/propiedades/inmuebles" replace />;
+    return <Navigate to={`/propiedades/${category === "vehicle" ? "vehiculos" : "inmuebles"}`} replace />;
   }
 
-  return <RdvUrbPropertyFormPage />;
+  return <RdvUrbPropertyFormPage category={category} />;
 }
 
 /**
@@ -330,6 +330,12 @@ export default function RdvUrbAppRouter() {
               path="/propiedades/inmuebles/:id/editar"
               element={<RdvUrbPropertyWriteRoute />}
             />
+
+            <Route path="/propiedades/inmuebles/:id" element={<RdvUrbPropertyFormPage readOnly />} />
+            <Route path="/propiedades/vehiculos" element={<RdvUrbPropertyListPage category="vehicle" />} />
+            <Route path="/propiedades/vehiculos/nuevo" element={<RdvUrbPropertyWriteRoute category="vehicle" />} />
+            <Route path="/propiedades/vehiculos/:id/editar" element={<RdvUrbPropertyWriteRoute category="vehicle" />} />
+            <Route path="/propiedades/vehiculos/:id" element={<RdvUrbPropertyFormPage category="vehicle" readOnly />} />
 
             {/* Módulos configurados en navigation.js */}
             {RDV_URB_NAVIGATION

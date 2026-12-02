@@ -1,90 +1,47 @@
-/** Página de alta y edición de un inmueble. */
-
-import { useCallback, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
-
+/** Ficha de información y captura de patrimonio en una sola pantalla. */
+import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useRdvUrbCompany } from "../../companies/index.js";
+import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
+import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 import RdvUrbPropertyForm from "../components/RdvUrbPropertyForm.jsx";
-import { rdvUrbPropertyApiError, rdvUrbPropertyService } from "../services/rdvUrbPropertyService.js";
+import useRdvUrbPropertyRecord from "../hooks/useRdvUrbPropertyRecord.js";
 
-/** Carga catálogos, consulta el registro y persiste el formulario. */
-export default function RdvUrbPropertyFormPage() {
-  const { id } = useParams();
-  const navigate = useNavigate();
+export default function RdvUrbPropertyFormPage({ category = "property", readOnly = false }) {
   const { activeCompany } = useRdvUrbCompany();
-  const companyId = activeCompany?.id;
-  const [property, setProperty] = useState(null);
-  const [types, setTypes] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [success, setSuccess] = useState("");
-  const editing = Boolean(id);
+  const { id } = useParams();
+  const { role } = useRdvUrbAuth();
+  const base = `/propiedades/${category === "vehicle" ? "vehiculos" : "inmuebles"}`;
+  if (!readOnly && !rdvUrbCanWrite(role)) return <Navigate to={base} replace />;
+  return <RdvUrbPropertyRecordScreen key={`${activeCompany?.id}-${category}-${id ?? "new"}-${readOnly}`} companyId={activeCompany?.id} id={id} category={category} readOnly={readOnly} canWrite={rdvUrbCanWrite(role)} base={base} />;
+}
 
-  const load = useCallback(async () => {
-    if (!companyId) return;
-    setLoading(true);
-    setError("");
-    try {
-      const [typeRows, current] = await Promise.all([
-        rdvUrbPropertyService.listTypes(companyId),
-        editing ? rdvUrbPropertyService.get(companyId, id) : Promise.resolve(null),
-      ]);
-      setTypes(typeRows);
-      setProperty(current);
-    } catch (requestError) {
-      setError(rdvUrbPropertyApiError(requestError));
-    } finally {
-      setLoading(false);
-    }
-  }, [companyId, editing, id]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => void load(), 0);
-    return () => clearTimeout(timer);
-  }, [load]);
-
-  async function save(payload) {
-    setSaving(true);
-    setError("");
-    setSuccess("");
-    try {
-      const saved = editing
-        ? await rdvUrbPropertyService.update(companyId, id, payload)
-        : await rdvUrbPropertyService.create(companyId, payload);
-      setProperty(saved);
-      setSuccess(editing
-        ? "El inmueble se actualizó correctamente."
-        : `Inmueble registrado con código ${saved.asset.code}.`);
-      if (!editing) {
-        navigate(`/propiedades/inmuebles/${saved.id}/editar`, { replace: true });
-      }
-    } catch (requestError) {
-      setError(rdvUrbPropertyApiError(requestError));
-    } finally {
-      setSaving(false);
-    }
+function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrite, base }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { record, types, loading, saving, error, loadError, save, retry } = useRdvUrbPropertyRecord(companyId, id, category);
+  const label = category === "vehicle" ? "vehículo" : "inmueble";
+  async function submit(payload) {
+    if (!canWrite) return false;
+    const saved = await save(payload);
+    if (!saved) return false;
+    navigate(`${base}/${saved.id}`, { replace: true, state: { saved: true } });
+    return true;
   }
-
-  if (loading) return <p role="status" className="p-6">Cargando inmueble...</p>;
-
-  return (
-    <div className="space-y-6">
-      <button type="button" onClick={() => navigate("/propiedades/inmuebles")} className="text-sm text-slate-600 hover:text-slate-900">
-        ← Volver a inmuebles
-      </button>
-      {success && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-700">{success}</p>}
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <RdvUrbPropertyForm
-          key={property?.id ?? "new"}
-          property={property}
-          types={types}
-          saving={saving}
-          error={error}
-          onSave={save}
-          onCancel={() => navigate("/propiedades/inmuebles")}
-        />
-      </section>
-    </div>
-  );
+  if (loading) return <p role="status" className="p-6">Cargando información...</p>;
+  if (loadError) return <section role="alert" className="space-y-4 rounded-2xl border bg-white p-6">
+    <h1 className="text-xl font-semibold">No fue posible cargar la información del {label}</h1><p>{loadError}</p>
+    <button type="button" onClick={retry} className="rounded-xl border px-4 py-2">Reintentar</button>
+    <Link to={base} className="ml-4 underline">Volver al listado</Link>
+  </section>;
+  return <main className="space-y-6">
+    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
+      <div><p className="text-sm text-slate-500">Propiedades · {readOnly ? "Información" : id ? "Editar" : "Nuevo"}</p>
+        <h1 className="mt-2 text-2xl font-bold">{readOnly ? record?.asset?.name || `Información del ${label}` : `${id ? "Editar" : "Nuevo"} ${label}`}</h1>
+        {record?.asset?.code && <p className="mt-2 text-sm text-slate-500">{record.asset.code}</p>}
+      </div>
+      {readOnly && canWrite && <Link to={`${base}/${id}/editar`} className="rounded-xl bg-slate-900 px-5 py-3 text-sm text-white">Editar información</Link>}
+    </header>
+    {location.state?.saved && readOnly && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-700">El inmueble se guardó correctamente.</p>}
+    <RdvUrbPropertyForm property={record} types={types} category={category} readOnly={readOnly} saving={saving} error={error} canWrite={canWrite} onSave={submit} onCancel={() => navigate(base)} onNew={() => navigate(`${base}/nuevo`)} />
+  </main>;
 }

@@ -19,8 +19,6 @@ import { RDV_URB_COMPANY_DATA_TABS } from "../config/RDV_URB_COMPANY_DATA_TABS.j
 
 import RdvUrbCompanyGeneralForm from "../components/data/forms/RdvUrbCompanyGeneralForm.jsx";
 
-import RdvUrbCompanyFiscalForm from "../components/data/forms/RdvUrbCompanyFiscalForm.jsx";
-import RdvUrbCompanyAddressesForm from "../components/data/forms/RdvUrbCompanyAddressesForm.jsx";
 import RdvUrbCompanyPartnersForm from "../components/data/forms/RdvUrbCompanyPartnersForm.jsx";
 import RdvUrbCompanyRepresentativesForm from "../components/data/forms/RdvUrbCompanyRepresentativesForm.jsx";
 
@@ -39,11 +37,8 @@ export default function RdvUrbCompanyDataEditPage() {
   const {
     company,
     loading,
-    saving,
     error,
-    success,
     reload,
-    save,
   } = useRdvUrbCompanyData(activeCompany?.id);
 
   /**
@@ -60,23 +55,8 @@ export default function RdvUrbCompanyDataEditPage() {
     else navigate("/datos");
   }
 
-  async function handleSave(payload) {
-    const saved = await save(payload);
-
-    if (!saved) {
-      return false;
-    }
-
-    // Actualiza los datos compartidos de la empresa.
-    try {
-      await selectCompany(activeCompany.id);
-    } catch (error) {
-      console.error("No fue posible actualizar el contexto:", error);
-    }
-
-    advance();
-
-    return true;
+  async function handleSaved() {
+    await selectCompany(activeCompany.id);
   }
 
   if (loading) {
@@ -120,7 +100,7 @@ export default function RdvUrbCompanyDataEditPage() {
           </h1>
 
           <p className="mt-1 text-sm text-slate-500">
-            {company.name}
+            {activeCompany?.name || company.name}
           </p>
         </div>
 
@@ -138,12 +118,6 @@ export default function RdvUrbCompanyDataEditPage() {
         </div>
       )}
 
-      {success && (
-        <div role="status" className="rounded-xl bg-green-50 p-4 text-green-700">
-          {success}
-        </div>
-      )}
-
       <section className="rounded-2xl border border-slate-200 bg-white p-6">
         <RdvUrbCompanyDataTabs
           value={activeTab}
@@ -156,36 +130,19 @@ export default function RdvUrbCompanyDataEditPage() {
           aria-labelledby={`tab-${activeTab}`}
           className="mt-6"
         >
-          {activeTab === "general" && (
+          <div hidden={activeTab !== "general"}>
             <RdvUrbCompanyGeneralForm
               key={company.id}
               company={company}
-              onSave={handleSave}
-              onCancel={() => navigate("/datos")}
-              saving={saving}
-            />
-          )}
-
-          {activeTab === "fiscal" && (
-            <RdvUrbCompanyFiscalForm
-              key={company.id}
-              company={company}
-              onSave={handleSave}
-              onCancel={() => navigate("/datos")}
-              saving={saving}
-            />
-          )}
-
-          {activeTab === "domicilios" && (
-            <RdvUrbCompanyAddressesForm
-              companyId={company.id}
-              onComplete={advance}
+              active={activeTab === "general"}
+              onSaved={handleSaved}
               onCancel={() => navigate("/datos")}
             />
-          )}
+          </div>
 
           {activeTab === "socios" && (
             <RdvUrbCompanyPartnersForm
+              key={company.id}
               companyId={company.id}
               onComplete={advance}
               onCancel={() => navigate("/datos")}
@@ -194,6 +151,7 @@ export default function RdvUrbCompanyDataEditPage() {
 
           {activeTab === "representantes" && (
             <RdvUrbCompanyRepresentativesForm
+              key={company.id}
               companyId={company.id}
               onComplete={advance}
               onCancel={() => navigate("/datos")}

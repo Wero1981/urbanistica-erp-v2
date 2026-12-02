@@ -51,6 +51,7 @@ export default function RdvUrbCompanyBankAccountsForm({
     companyId,
     onComplete,
     onCancel,
+    readOnly = false,
 }) {
     const { role } = useRdvUrbAuth();
 
@@ -76,12 +77,12 @@ export default function RdvUrbCompanyBankAccountsForm({
     const [cardLastFour, setCardLastFour] = useState("");
     const [clearCard, setClearCard] = useState(false);
 
-    const canWrite = (
+    const canWrite = !readOnly && (
         role === "administrador" ||
         role === "capturista"
     );
 
-    const canDelete = role === "administrador";
+    const canDelete = !readOnly && role === "administrador";
 
 
     /** Actualiza el estado del formulario. */
@@ -565,7 +566,7 @@ export default function RdvUrbCompanyBankAccountsForm({
                 </RdvForm>
             )}
 
-            <div className="flex justify-end gap-3 border-t border-slate-200 pt-6">
+            {!readOnly && <div className="flex justify-end gap-3 border-t border-slate-200 pt-6">
 
                 <button
                     type="button"
@@ -585,7 +586,7 @@ export default function RdvUrbCompanyBankAccountsForm({
                     Finalizar
                 </button>
 
-            </div>
+            </div>}
 
         </div>
     );

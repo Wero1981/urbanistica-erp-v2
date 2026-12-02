@@ -18,5 +18,11 @@ rdvUrbApiClient.interceptors.response.use((response) => response, (error) => {
 export function rdvUrbApiError(error) {
   if (error.response?.status === 404) return 'Este servicio todavía no está disponible en V2.';
   if (error.response?.status === 403) return 'No tiene permiso para realizar esta operación.';
-  return error.response?.data?.detail || error.message || 'No fue posible conectar al servidor.';
+  const data = error.response?.data;
+  if (data && typeof data === "object" && !(data instanceof Blob)) {
+    const messages = (value) => typeof value === "string" ? value : Object.values(value ?? {}).map(messages).filter(Boolean).join(" ");
+    const message = messages(data);
+    if (message) return message;
+  }
+  return error.message || 'No fue posible conectar al servidor.';
 }

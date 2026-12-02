@@ -1,117 +1,63 @@
-/**
- * Formulario de información general de empresas.
- *
- * Utiliza componentes reutilizables del ERP.
- *
- * @module modules/companies/components/data/forms/RdvUrbCompanyGeneralForm
- */
-
-import { useState } from "react";
-
-import RdvForm from "../../../../../shared/components/ui/RdvForm.jsx";
+/** Edición compacta con un único guardado de datos, domicilio y adjuntos. */
+import { useContext, useEffect, useRef } from "react";
+import { RdvUrbShortcutContext } from "../../../../../core/navigation/contexts/RdvUrbShortcutContext.js";
+import { RDV_URB_SHORTCUT_KEYS } from "../../../../../core/navigation/constants/RDV_URB_SHORTCUT_KEYS.js";
+import { RDV_URB_SHORTCUT_PRIORITIES } from "../../../../../core/navigation/constants/RDV_URB_SHORTCUT_PRIORITIES.js";
+import useRdvUrbCompanyGeneralEditor from "../../../hooks/useRdvUrbCompanyGeneralEditor.js";
+import RdvUrbCompanyAddressFields from "./RdvUrbCompanyAddressFields.jsx";
+import RdvUrbCompanyDocumentFields from "../RdvUrbCompanyDocumentFields.jsx";
 import RdvFormField from "../../../../../shared/components/ui/RdvFormField.jsx";
 import RdvInput from "../../../../../shared/components/ui/RdvInput.jsx";
 import RdvSelect from "../../../../../shared/components/ui/RdvSelect.jsx";
 import RdvTextarea from "../../../../../shared/components/ui/RdvTextarea.jsx";
 
-/**
- * @typedef {Object} CompanyGeneralFormProps
- * @property {Object} company - Empresa.
- * @property {(payload: Object) => Promise<boolean>} onSave - Guarda los datos.
- * @property {() => void} onCancel - Cancela la edición.
- * @property {boolean} [saving] - Estado de guardado.
- */
+export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, active = true }) {
+  const editor = useRdvUrbCompanyGeneralEditor(company, onSaved);
+  const { form, change, address, setAddress, loading, loadError, retry, saving, error, success, errors, documents, save } = editor;
+  const formRef = useRef(null);
+  const { registerShortcut } = useContext(RdvUrbShortcutContext);
+  const disabled = saving || loading || Boolean(loadError) || documents.loading || !documents.canWrite;
 
-/**
- * Renderiza los datos generales editables.
- *
- * @param {CompanyGeneralFormProps} props
- * @returns {import("react").JSX.Element}
- */
-export default function RdvUrbCompanyGeneralForm({
-  company,
-  onSave,
-  onCancel,
-  saving = false,
-}) {
-  const [form, setForm] = useState(() => ({
-    company_type: company.company_type || "moral",
-    name: company.name || "",
-    trade_name: company.trade_name || "",
-    economic_activity: company.economic_activity || "",
-  }));
+  const saveDisabled = disabled || Boolean(documents.error);
 
-  const [errors, setErrors] = useState({});
+  useEffect(() => registerShortcut({
+    id: "companies.data.general.save",
+    keys: RDV_URB_SHORTCUT_KEYS.SAVE,
+    description: "Guardar todos los datos generales",
+    priority: RDV_URB_SHORTCUT_PRIORITIES.FORM,
+    allowInEditable: true,
+    enabled: active,
+    handler: () => { if (!saveDisabled) formRef.current?.requestSubmit(); },
+  }), [registerShortcut, saveDisabled, active]);
 
-  /**
-   * Actualiza los valores del formulario.
-   *
-   * @param {import("react").ChangeEvent<HTMLInputElement|HTMLSelectElement|HTMLTextAreaElement>} event
-   */
-  function handleChange(event) {
-    const { name, value } = event.target;
-
-    setForm((current) => ({
-      ...current,
-      [name]: value,
-    }));
-
-    setErrors((current) => ({
-      ...current,
-      [name]: "",
-    }));
+  function submit(event) {
+    event.preventDefault();
+    if (!saveDisabled) void save();
   }
 
-  /**
-   * Valida los datos antes de enviarlos.
-   *
-   * @returns {Object} Errores encontrados.
-   */
-  function validate() {
-    const nextErrors = {};
-
-    if (!form.name.trim()) {
-      nextErrors.name = "La razón social o nombre completo es obligatorio.";
-    }
-
-    if (form.name.trim().length > 200) {
-      nextErrors.name = "El nombre no puede superar 200 caracteres.";
-    }
-
-    return nextErrors;
-  }
-
-  /**
-   * Envía los datos validados al componente padre.
-   *
-   * @returns {Promise<void>}
-   */
-  async function handleSave() {
-    const nextErrors = validate();
-
-    setErrors(nextErrors);
-
-    if (Object.keys(nextErrors).length > 0) {
-      return;
-    }
-
-    await onSave({
-      company_type: form.company_type,
-      name: form.name.trim(),
-      trade_name: form.trade_name.trim(),
-      economic_activity: form.economic_activity.trim(),
-    });
-  }
-
-  return (
-    <RdvForm
-      title="Información general"
-      description="Actualice los datos principales de la empresa."
-      onSubmit={handleSave}
-      onCancel={onCancel}
-      saving={saving}
-    >
-      <div className="grid gap-6 md:grid-cols-2">
+  return <form ref={formRef} onSubmit={submit} className="space-y-4" aria-label="Datos generales">
+    {loading && <p role="status">Cargando domicilio...</p>}
+    {loadError && <p role="alert" className="text-red-700">{loadError} <button type="button" onClick={retry} className="underline">Reintentar</button></p>}
+    {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {success && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">{success}</p>}
+    {errors.address && <p role="alert" className="text-sm text-red-700">{errors.address}</p>}
+    <div className="grid items-start gap-4 lg:grid-cols-2">
+      <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-slate-200 p-4">
+        <legend className="px-1 font-semibold">Información general y fiscal</legend>
+        <div className="grid gap-3 sm:grid-cols-2">
+        <RdvFormField id="company-rfc" label="RFC" required error={errors.rfc}>
+          <RdvInput id="company-rfc" name="rfc" value={form.rfc} onChange={change} maxLength={13} required disabled={disabled} />
+        </RdvFormField>
+        <RdvFormField id="company-tax-regime" label="Régimen fiscal" required>
+          <RdvSelect id="company-tax-regime" name="tax_regime" value={form.tax_regime} onChange={change} required disabled={disabled} options={[
+            { value: "", label: "Seleccione un régimen fiscal" },
+            { value: "601", label: "601 - General de Ley Personas Morales" },
+            { value: "626", label: "626 - Régimen Simplificado de Confianza" },
+            { value: "612", label: "612 - Personas Físicas con Actividades Empresariales" },
+            { value: "606", label: "606 - Arrendamiento" },
+            { value: "otro", label: "Otro" },
+          ]} />
+        </RdvFormField>
         <RdvFormField
           id="company-type"
           label="Tipo de contribuyente"
@@ -121,8 +67,8 @@ export default function RdvUrbCompanyGeneralForm({
             id="company-type"
             name="company_type"
             value={form.company_type}
-            onChange={handleChange}
-            disabled={saving}
+            onChange={change}
+            disabled={disabled}
             required
             options={[
               { value: "moral", label: "Persona moral" },
@@ -141,8 +87,8 @@ export default function RdvUrbCompanyGeneralForm({
             id="company-name"
             name="name"
             value={form.name}
-            onChange={handleChange}
-            disabled={saving}
+            onChange={change}
+            disabled={disabled}
             maxLength={200}
             required
             aria-invalid={Boolean(errors.name)}
@@ -160,8 +106,8 @@ export default function RdvUrbCompanyGeneralForm({
             id="company-trade-name"
             name="trade_name"
             value={form.trade_name}
-            onChange={handleChange}
-            disabled={saving}
+            onChange={change}
+            disabled={disabled}
             maxLength={200}
           />
         </RdvFormField>
@@ -174,12 +120,24 @@ export default function RdvUrbCompanyGeneralForm({
             id="company-economic-activity"
             name="economic_activity"
             value={form.economic_activity}
-            onChange={handleChange}
-            disabled={saving}
-            rows={3}
+            onChange={change}
+            disabled={disabled}
+            rows={1}
           />
         </RdvFormField>
+        </div>
+      </fieldset>
+      <RdvUrbCompanyAddressFields value={address} onChange={setAddress} disabled={disabled} />
+    </div>
+    <RdvUrbCompanyDocumentFields controller={documents} compact disabled={disabled} />
+    <footer className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-white py-3">
+      <p className="text-xs text-slate-500">Los cambios y archivos se guardan juntos al pulsar Guardar.</p>
+      <div className="flex gap-3">
+        <button type="button" onClick={onCancel} disabled={saving} className="rounded-xl border px-4 py-2.5 text-sm">Cancelar</button>
+        <button type="submit" disabled={saveDisabled} aria-keyshortcuts="Control+Enter" className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white disabled:opacity-50">
+          {saving ? "Guardando…" : "Guardar"} <kbd className="ml-2 text-xs opacity-75">Ctrl+Enter</kbd>
+        </button>
       </div>
-    </RdvForm>
-  );
+    </footer>
+  </form>;
 }

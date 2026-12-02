@@ -7,6 +7,10 @@
  * @module modules/companies/pages/RdvUrbCompanyDataPage
  */
 
+import { useState } from "react";
+import RdvUrbCompanyDataTabs from "../components/data/RdvUrbCompanyDataTabs.jsx";
+import RdvUrbCompanyDocuments from "../components/data/RdvUrbCompanyDocuments.jsx";
+import RdvUrbCompanyBankAccountsForm from "../components/data/forms/RdvUrbCompanyBankAccountsForm.jsx";
 import { Link } from "react-router-dom";
 
 import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
@@ -27,6 +31,7 @@ import RdvDataField from "../../../shared/components/ui/RdvDataField.jsx";
  * @returns {import("react").JSX.Element}
  */
 export default function RdvUrbCompanyDataPage() {
+  const [activeTab, setActiveTab] = useState("general");
   const { activeCompany } = useRdvUrbCompany();
   const { role } = useRdvUrbAuth();
 
@@ -90,24 +95,24 @@ export default function RdvUrbCompanyDataPage() {
 
       <RdvUrbCompanySummary company={company} />
 
-      <RdvUrbCompanyGeneralView company={company} />
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-6">
-        <h2 className="text-lg font-semibold">
-          Información fiscal
-        </h2>
-
-        <dl className="mt-6 grid gap-6 md:grid-cols-2">
-          <RdvDataField label="RFC" value={company.rfc} />
-
-          <RdvDataField
-            label="Régimen fiscal"
-            value={company.tax_regime}
-          />
-        </dl>
-      </section>
-
-      <RdvUrbCompanyRelationsView companyId={company.id} />
+      <RdvUrbCompanyDataTabs value={activeTab} onChange={setActiveTab} />
+      <div id={`panel-${activeTab}`} role="tabpanel" aria-labelledby={`tab-${activeTab}`} className="space-y-6">
+        {activeTab === "general" && <>
+          <RdvUrbCompanyGeneralView company={company} />
+          <section className="rounded-2xl border border-slate-200 bg-white p-6">
+            <h2 className="text-lg font-semibold">Información fiscal</h2>
+            <dl className="mt-6 grid gap-6 md:grid-cols-2">
+              <RdvDataField label="RFC" value={company.rfc} />
+              <RdvDataField label="Régimen fiscal" value={company.tax_regime} />
+            </dl>
+          </section>
+        </>}
+        {activeTab !== "cuentas-bancarias" && (
+          <RdvUrbCompanyRelationsView key={`${company.id}-${activeTab}`} companyId={company.id} section={activeTab} />
+        )}
+        {activeTab === "general" && <RdvUrbCompanyDocuments key={company.id} companyId={company.id} readOnly />}
+        {activeTab === "cuentas-bancarias" && <RdvUrbCompanyBankAccountsForm key={company.id} companyId={company.id} readOnly />}
+      </div>
     </div>
   );
 }

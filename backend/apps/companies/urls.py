@@ -6,6 +6,7 @@ from .views import (
     CompanyPartnerViewSet,
     CompanyRepresentativeViewSet,
     CompanyViewSet,
+    CompanyDocumentViewSet,
 )
 
 router = DefaultRouter()
@@ -40,5 +41,7 @@ router.register(
     CompanyBankAccountViewSet,
     basename="company-bank-account",
 )
+
+router.register("company-documents", CompanyDocumentViewSet, basename="company-document")
 
 urlpatterns = router.urls
