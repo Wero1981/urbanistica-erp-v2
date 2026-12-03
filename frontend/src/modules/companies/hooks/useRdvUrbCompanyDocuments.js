@@ -7,7 +7,7 @@ import { rdvUrbCompanyDocumentService } from "../services/rdvUrbCompanyDataServi
 
 import { rdvUrbCommitCompanyDocuments } from "../utils/rdvUrbCommitCompanyDocuments.js";
 
-export default function useRdvUrbCompanyDocuments(companyId, representativeId, readOnly, deferred = false) {
+export default function useRdvUrbCompanyDocuments(companyId, representativeId, readOnly, deferred = false, partnerId = null) {
   const { role } = useRdvUrbAuth();
   const { records, setRecords, loading, error, setError, reload } = useRdvUrbCompanyRecords(companyId, rdvUrbCompanyDocumentService);
   const [busy, setBusy] = useState(false);
@@ -38,11 +38,9 @@ export default function useRdvUrbCompanyDocuments(companyId, representativeId, r
   }
 
   const canWrite = !readOnly && rdvUrbCanWrite(role);
-  const documents = records.filter((record) => (record.representative ?? null) === representativeId);
+  const documents = records.filter((record) => (record.representative ?? null) === representativeId && (record.partner ?? null) === partnerId);
 
-  async function upload(event, type, title) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  async function upload(file, type, title) {
     if (!file || busy || !canWrite) return;
     if (deferred) {
       const certificate = type === "fiel" || type === "sello";
@@ -51,14 +49,14 @@ export default function useRdvUrbCompanyDocuments(companyId, representativeId, r
         return;
       }
       setError("");
-      pendingRef.current = [...pendingRef.current.filter((item) => item.document_type !== type), { file, document_type: type, title, representative: representativeId }];
+      pendingRef.current = [...pendingRef.current.filter((item) => item.document_type !== type), { file, document_type: type, title, representative: representativeId, partner: partnerId }];
       setPending(pendingRef.current);
       return;
     }
     setBusy(true);
     setError("");
     try {
-      await rdvUrbCompanyDocumentService.create(companyId, { file, document_type: type, title, representative: representativeId });
+      await rdvUrbCompanyDocumentService.create(companyId, { file, document_type: type, title, representative: representativeId, partner: partnerId });
       await reload();
     } catch (err) { setError(rdvUrbApiError(err)); }
     finally { setBusy(false); }

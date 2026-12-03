@@ -48,6 +48,7 @@ async function rdvUrbRemoveCompanyRecord(resource, companyId, id) {
 /** Construye un CRUD acotado a la empresa activa. */
 function rdvUrbCreateCompanyCrud(resource) {
   return {
+    get: async (companyId, id) => (await rdvUrbApiClient.get(`/${resource}/${encodeURIComponent(id)}/`, { companyId })).data,
     list: (companyId) => rdvUrbListCompanyRecords(resource, companyId),
     create: (companyId, payload) => rdvUrbCreateCompanyRecord(resource, companyId, payload),
     update: (companyId, id, payload) => rdvUrbUpdateCompanyRecord(resource, companyId, id, payload),
@@ -78,12 +79,13 @@ export const rdvUrbCompanyDataService = {
 /** Adjuntos privados: las descargas conservan JWT y empresa explícita. */
 export const rdvUrbCompanyDocumentService = {
   list: (companyId) => rdvUrbListCompanyRecords("company-documents", companyId),
-  async create(companyId, { file, document_type, representative, title }) {
+  async create(companyId, { file, document_type, representative, partner, title }) {
     const payload = new FormData();
     payload.append("company", companyId);
     payload.append("file", file);
     payload.append("document_type", document_type);
     payload.append("title", title);
+    if (partner != null) payload.append("partner", partner);
     if (representative != null) payload.append("representative", representative);
     const { data } = await rdvUrbApiClient.post("/company-documents/", payload, { companyId });
     return data;

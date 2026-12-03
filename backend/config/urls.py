@@ -12,5 +12,6 @@ urlpatterns = [
     path("api/locations/", include("apps.locations.urls")),
     path("api/properties/", include("apps.properties.urls")),
     path("api/", include("apps.companies.urls")),
+    path("api/", include("apps.businesses.urls")),
     path("api/", include(users_router.urls)),
 ]

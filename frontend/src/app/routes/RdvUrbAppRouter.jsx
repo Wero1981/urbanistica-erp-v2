@@ -25,11 +25,13 @@ import {
 } from "react-router-dom";
 
 import { useRdvUrbAuth } from "../../core/auth/hooks/useRdvUrbAuth.js";
-import { useRdvUrbCompany, RdvUrbCompanyProvider, RdvUrbSelectCompanyPage, RdvUrbCreateCompanyPage, RdvUrbCompanyDataPage, RdvUrbCompanyDataEditPage } from "../../modules/companies/index.js";
+import { useRdvUrbCompany, RdvUrbCompanyProvider, RdvUrbSelectCompanyPage, RdvUrbCreateCompanyPage, RdvUrbCompanyDataPage, RdvUrbCompanyDataEditPage, RdvUrbPartnerPage } from "../../modules/companies/index.js";
 
 import RdvUrbAppLayout from "../layouts/RdvUrbAppLayout.jsx";
 
 import RdvUrbLoginPage from "../../core/auth/pages/RdvUrbLoginPage.jsx";
+
+import { RdvUrbBusinessPage, RdvUrbRelatedBusinesses } from "../../modules/businesses/index.js";
 
 import DashboardPage from "../../pages/dashboard/DashboardPage.jsx";
 import { RdvUrbGlobalRolesPage } from "../../modules/roles/index.js";
@@ -130,6 +132,8 @@ function RdvUrbModuleRoute({ item }) {
     );
   }
 
+  if (item.key === "negocios") return <RdvUrbBusinessPage />;
+
   if (item.key === "roles") {
     return <RdvUrbGlobalRolesPage />;
   }
@@ -141,6 +145,8 @@ function RdvUrbModuleRoute({ item }) {
   if (item.key === "propiedades") {
     return <RdvUrbPropertiesPage />;
   }
+
+
 
   return <ModulePlaceholder title={item.label} />;
 }
@@ -331,11 +337,15 @@ export default function RdvUrbAppRouter() {
               element={<RdvUrbPropertyWriteRoute />}
             />
 
-            <Route path="/propiedades/inmuebles/:id" element={<RdvUrbPropertyFormPage readOnly />} />
+            <Route path="/datos/socios/:id" element={<RdvUrbPartnerPage><RdvUrbRelatedBusinesses partner /></RdvUrbPartnerPage>} />
+            <Route path="/negocios/nuevo" element={<RdvUrbBusinessPage create />} />
+            <Route path="/negocios/:id" element={<RdvUrbBusinessPage />} />
+            <Route path="/propiedades/inmuebles/:id" element={<RdvUrbPropertyFormPage readOnly><RdvUrbRelatedBusinesses /></RdvUrbPropertyFormPage>} />
             <Route path="/propiedades/vehiculos" element={<RdvUrbPropertyListPage category="vehicle" />} />
             <Route path="/propiedades/vehiculos/nuevo" element={<RdvUrbPropertyWriteRoute category="vehicle" />} />
             <Route path="/propiedades/vehiculos/:id/editar" element={<RdvUrbPropertyWriteRoute category="vehicle" />} />
             <Route path="/propiedades/vehiculos/:id" element={<RdvUrbPropertyFormPage category="vehicle" readOnly />} />
+
 
             {/* Módulos configurados en navigation.js */}
             {RDV_URB_NAVIGATION

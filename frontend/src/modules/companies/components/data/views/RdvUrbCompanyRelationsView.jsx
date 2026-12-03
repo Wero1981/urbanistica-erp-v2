@@ -1,5 +1,6 @@
 /** Vista de consulta de domicilios, socios y representantes. */
 
+import { Link } from "react-router-dom";
 import RdvUrbCompanyDocuments from "../RdvUrbCompanyDocuments.jsx";
 import useRdvUrbCompanyRecords from "../../../hooks/useRdvUrbCompanyRecords.js";
 import {
@@ -51,8 +52,8 @@ export default function RdvUrbCompanyRelationsView({ companyId, section }) {
         <div className="mt-4 grid gap-4 md:grid-cols-2">
           {partners.records.map((partner) => (
             <article key={partner.id} className="rounded-xl border border-slate-200 p-4">
-              <p className="font-medium">{rdvUrbGetCompanyPersonName(partner.person)}</p>
-              <p className="text-sm text-slate-600">Participación: {partner.ownership_percentage}%</p>
+              <Link className="font-medium underline" to={`/datos/socios/${partner.id}`}>{rdvUrbGetCompanyPersonName(partner.person)}</Link>
+              <p className="text-sm text-slate-600">{partner.ownership_percentage == null ? "Sin participación en el capital de la empresa" : `Participación en la empresa: ${partner.ownership_percentage}%`}</p>
               {partner.contribution_amount != null && <p className="text-sm text-slate-600">Aportación: ${Number(partner.contribution_amount).toLocaleString("es-MX")}</p>}
               {partner.person.rfc && <p className="text-sm text-slate-600">RFC: {partner.person.rfc}</p>}
             </article>

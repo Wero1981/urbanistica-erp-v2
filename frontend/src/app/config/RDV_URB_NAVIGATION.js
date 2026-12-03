@@ -57,7 +57,7 @@ export const RDV_URB_NAVIGATION = [
     label: "Negocios",
     icon: BriefcaseBusiness,
     group: "workspace",
-    description: "Clientes, arrendamientos, compraventas y contratos.",
+    description: "Socios.",
   },
   {
     key: "finanzas",

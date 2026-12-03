@@ -1,3 +1,5 @@
+import RdvFileUploadButton from "../../../../shared/components/ui/RdvFileUploadButton.jsx";
+
 /** Presentación reutilizable de adjuntos inmediatos o pendientes de guardar. */
 const RDV_URB_DOCUMENT_TYPES = [
   ["poder", "Poderes"], ["identificacion", "INE"], ["acta", "Acta constitutiva"],
@@ -5,9 +7,9 @@ const RDV_URB_DOCUMENT_TYPES = [
   ["comprobante", "Comprobante de domicilio"], ["fiel", "FIEL"], ["sello", "Sellos fiscales"],
 ];
 
-export default function RdvUrbCompanyDocumentFields({ controller, representativeId = null, compact = false, disabled = false }) {
+export default function RdvUrbCompanyDocumentFields({ controller, representativeId = null, partnerId = null, compact = false, disabled = false }) {
   const { role, canWrite, documents, loading, error, busy, upload, download, remove, pending = [], removals = [], discard, reload } = controller;
-  const types = representativeId == null ? RDV_URB_DOCUMENT_TYPES.slice(5) : RDV_URB_DOCUMENT_TYPES;
+  const types = representativeId == null && partnerId == null ? RDV_URB_DOCUMENT_TYPES.slice(5) : RDV_URB_DOCUMENT_TYPES;
   return <section className={compact ? "space-y-2" : "mt-6 space-y-4"} aria-label="Documentos adjuntos">
     {loading && <p role="status">Cargando adjuntos...</p>}
     {error && <p role="alert" className="text-red-700">{error} <button type="button" onClick={reload} disabled={busy || disabled} className="underline">Reintentar consulta</button></p>}
@@ -24,9 +26,15 @@ export default function RdvUrbCompanyDocumentFields({ controller, representative
           <button type="button" disabled={disabled || busy} onClick={() => discard(item.document_type)} className="underline">Quitar selección</button>
         </div>)}
         {!loading && !pending.some((item) => item.document_type === type) && !documents.some((record) => record.document_type === type) && <p className="my-2 text-sm text-slate-500">Pendiente de adjuntar</p>}
-        {canWrite && <label className="mt-3 block text-sm">Adjuntar {label}
-          <input type="file" aria-label={`Adjuntar ${label}`} accept={type === "fiel" || type === "sello" ? ".cer" : ".pdf,.png,.jpg,.jpeg"} disabled={busy || loading || disabled} onChange={(event) => upload(event, type, label)} className="mt-2 block w-full text-sm" />
-        </label>}
+        {canWrite && <RdvFileUploadButton
+          label={`Adjuntar ${label}`}
+          accept={type === "fiel" || type === "sello" ? ".cer" : ".pdf,.png,.jpg,.jpeg"}
+          disabled={loading || disabled}
+          busy={busy}
+          onSelect={(file) => upload(file, type, label)}
+          className="mt-3"
+        />}
+        {canWrite && partnerId != null && type !== "fiel" && type !== "sello" && <RdvFileUploadButton label={`Tomar foto: ${label}`} accept="image/jpeg,image/png" capture="environment" disabled={loading || disabled} busy={busy} onSelect={(file) => upload(file, type, label)} className="mt-2" />}
         {(type === "fiel" || type === "sello") && <p className="mt-2 text-xs text-slate-500">Certificado público .cer. La vigencia se obtiene del certificado.</p>}
       </div>)}
     </div>

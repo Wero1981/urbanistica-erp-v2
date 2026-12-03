@@ -23,6 +23,8 @@ class CompanyPartner(models.Model):
 
     ownership_percentage = models.DecimalField(
         "porcentaje de participación",
+        null=True,
+        blank=True,
         max_digits=5,
         decimal_places=2,
         validators=[

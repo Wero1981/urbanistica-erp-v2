@@ -37,6 +37,10 @@ class CompanyDocument(models.Model):
         "companies.CompanyRepresentative", on_delete=models.PROTECT,
         null=True, blank=True, related_name="documents",
     )
+    partner = models.ForeignKey(
+        "companies.CompanyPartner", on_delete=models.PROTECT,
+        null=True, blank=True, related_name="documents",
+    )
     valid_from = models.DateTimeField(null=True, blank=True)
     valid_until = models.DateTimeField(null=True, blank=True)
 

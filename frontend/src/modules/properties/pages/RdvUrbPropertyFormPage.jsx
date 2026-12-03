@@ -6,16 +6,16 @@ import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 import RdvUrbPropertyForm from "../components/RdvUrbPropertyForm.jsx";
 import useRdvUrbPropertyRecord from "../hooks/useRdvUrbPropertyRecord.js";
 
-export default function RdvUrbPropertyFormPage({ category = "property", readOnly = false }) {
+export default function RdvUrbPropertyFormPage({ category = "property", readOnly = false, children }) {
   const { activeCompany } = useRdvUrbCompany();
   const { id } = useParams();
   const { role } = useRdvUrbAuth();
   const base = `/propiedades/${category === "vehicle" ? "vehiculos" : "inmuebles"}`;
   if (!readOnly && !rdvUrbCanWrite(role)) return <Navigate to={base} replace />;
-  return <RdvUrbPropertyRecordScreen key={`${activeCompany?.id}-${category}-${id ?? "new"}-${readOnly}`} companyId={activeCompany?.id} id={id} category={category} readOnly={readOnly} canWrite={rdvUrbCanWrite(role)} base={base} />;
+  return <RdvUrbPropertyRecordScreen key={`${activeCompany?.id}-${category}-${id ?? "new"}-${readOnly}`} companyId={activeCompany?.id} id={id} category={category} readOnly={readOnly} canWrite={rdvUrbCanWrite(role)} base={base}>{children}</RdvUrbPropertyRecordScreen>;
 }
 
-function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrite, base }) {
+function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrite, base, children }) {
   const navigate = useNavigate();
   const location = useLocation();
   const { record, types, loading, saving, error, loadError, save, retry } = useRdvUrbPropertyRecord(companyId, id, category);
@@ -43,5 +43,6 @@ function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrit
     </header>
     {location.state?.saved && readOnly && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-700">El inmueble se guardó correctamente.</p>}
     <RdvUrbPropertyForm property={record} types={types} category={category} readOnly={readOnly} saving={saving} error={error} canWrite={canWrite} onSave={submit} onCancel={() => navigate(base)} onNew={() => navigate(`${base}/nuevo`)} />
+    {readOnly && children}
   </main>;
 }

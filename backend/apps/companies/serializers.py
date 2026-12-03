@@ -279,7 +279,7 @@ class CompanyDocumentSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = CompanyDocument
-        fields = ("id", "company", "representative", "document_type", "title", "file", "filename",
+        fields = ("id", "company", "representative", "partner", "document_type", "title", "file", "filename",
                   "description", "valid_from", "valid_until", "uploaded_at")
         read_only_fields = ("id", "valid_from", "valid_until", "uploaded_at")
 
@@ -292,6 +292,11 @@ class CompanyDocumentSerializer(serializers.ModelSerializer):
         representative = attrs.get("representative")
         if representative and (representative.company_id != company.pk or not representative.is_active):
             raise serializers.ValidationError({"representative": "El representante no pertenece a la empresa activa."})
+        partner = attrs.get("partner")
+        if partner and (partner.company_id != company.pk or not partner.is_active):
+            raise serializers.ValidationError({"partner": "El socio no pertenece a la empresa activa."})
+        if partner and representative:
+            raise serializers.ValidationError("El documento debe pertenecer a un socio o a un representante.")
         forbidden = {"password", "key", "private_key", "passphrase"} & self.initial_data.keys()
         if forbidden:
             raise serializers.ValidationError("No se aceptan claves privadas ni contraseñas.")

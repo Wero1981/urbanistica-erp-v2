@@ -51,6 +51,7 @@ INSTALLED_APPS = [
 
     # Aplicaciones de propiedades
     "apps.properties.apps.PropertiesConfig",
+    "apps.businesses.apps.BusinessesConfig",
 ]
 
 AUTH_USER_MODEL = "accounts.User"
