@@ -7,6 +7,7 @@ export default function useRdvUrbPropertyRecord(companyId, id, category) {
   const [types, setTypes] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [downloading, setDownloading] = useState(null);
   const [error, setError] = useState("");
   const [loadError, setLoadError] = useState("");
   const [attempt, setAttempt] = useState(0);
@@ -46,6 +47,24 @@ export default function useRdvUrbPropertyRecord(companyId, id, category) {
     } catch (err) { if (mounted.current) setError(rdvUrbPropertyApiError(err)); return null; }
     finally { lock.current = false; if (mounted.current) setSaving(false); }
   }
-  return { record, types, loading, saving, error, loadError, save,
+  async function download(document) {
+    if (downloading || !id) return;
+    setDownloading(document.id);
+    setError("");
+    try {
+      const blob = await rdvUrbPropertyService.downloadDocument(companyId, id, document.id);
+      if (!mounted.current) return;
+      const url = URL.createObjectURL(blob);
+      const anchor = window.document.createElement("a");
+      anchor.href = url;
+      anchor.download = document.name;
+      window.document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+    } catch (err) { if (mounted.current) setError(rdvUrbPropertyApiError(err)); }
+    finally { if (mounted.current) setDownloading(null); }
+  }
+  return { record, types, loading, saving, error, loadError, save, download, downloading,
     retry() { setLoading(true); setAttempt((value) => value + 1); } };
 }

@@ -69,6 +69,22 @@ export const rdvUrbPropertyService = {
     return data;
   },
 
+  async downloadDocument(companyId, id, documentId) {
+    try {
+      const { data } = await rdvUrbApiClient.get(
+        `/properties/properties/${encodeURIComponent(id)}/documents/${encodeURIComponent(documentId)}/download/`,
+        { companyId, responseType: "blob" },
+      );
+      return data;
+    } catch (error) {
+      if (error.response?.data instanceof Blob) {
+        try { error.response.data = JSON.parse(await error.response.data.text()); }
+        catch { throw new Error("No fue posible descargar el documento."); }
+      }
+      throw error;
+    }
+  },
+
   async remove(companyId, id) {
     await rdvUrbApiClient.delete(
       `/properties/properties/${encodeURIComponent(id)}/`,

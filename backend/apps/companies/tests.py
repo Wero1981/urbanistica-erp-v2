@@ -207,7 +207,6 @@ class CompanyM01Tests(APITestCase):
         response = self.client.get(url + "download/")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(b"".join(response.streaming_content), b"%PDF-1.7\nDocumento")
-        response.close()
         self.assertEqual(self.upload().status_code, 403)
         self.authenticate(company=self.other)
         self.assertEqual(self.client.get(url).status_code, 404)

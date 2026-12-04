@@ -21,9 +21,9 @@ class PropertyPermissionTests(APITestCase):
                 email=f"properties-{code}@example.test",
                 role=role,
             )
-        cls.company = Company.objects.create(name="Empresa activa")
+        cls.company = Company.objects.create(name="Empresa activa", prefix="URBA")
         cls.inactive = Company.objects.create(name="Empresa inactiva", is_active=False)
-        cls.property_type = PropertyType.objects.create(name="Terreno", code="terreno")
+        cls.property_type = PropertyType.objects.get(prefix="TERR")
 
     def authenticate(self, role, company=None):
         headers = {

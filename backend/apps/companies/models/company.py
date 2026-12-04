@@ -30,6 +30,21 @@ class Company(models.Model):
         blank=True,
     )
 
+    prefix = models.CharField(
+        "iniciales de la empresa",
+        max_length=10,
+        unique=True,
+        null=True,
+        blank=True,
+        validators=[
+            RegexValidator(
+                regex=r"^[A-Z0-9]+\Z",
+                message="Solo se permiten letras mayúsculas y números.",
+            )
+        ],
+        help_text="Iniciales que se usarán para generar identificadores patrimoniales.",
+    )
+
     company_type = models.CharField(
         "tipo de contribuyente",
         max_length=10,

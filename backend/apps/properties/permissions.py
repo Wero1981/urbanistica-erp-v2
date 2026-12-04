@@ -2,7 +2,7 @@ from rest_framework.permissions import SAFE_METHODS
 
 from apps.accounts.models import Role
 from apps.accounts.permissions import HasGlobalRole, role_code
-from .services.company_context import get_active_company
+from apps.companies.services.company_context import get_active_company
 
 class PropertyPermission(HasGlobalRole):
     """Permisos de lectura y escritura para la vista de propiedades."""

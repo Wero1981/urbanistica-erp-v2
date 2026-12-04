@@ -18,7 +18,7 @@ export default function RdvUrbPropertyFormPage({ category = "property", readOnly
 function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrite, base, children }) {
   const navigate = useNavigate();
   const location = useLocation();
-  const { record, types, loading, saving, error, loadError, save, retry } = useRdvUrbPropertyRecord(companyId, id, category);
+  const { record, types, loading, saving, error, loadError, save, retry, download, downloading } = useRdvUrbPropertyRecord(companyId, id, category);
   const label = category === "vehicle" ? "vehículo" : "inmueble";
   async function submit(payload) {
     if (!canWrite) return false;
@@ -42,7 +42,7 @@ function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrit
       {readOnly && canWrite && <Link to={`${base}/${id}/editar`} className="rounded-xl bg-slate-900 px-5 py-3 text-sm text-white">Editar información</Link>}
     </header>
     {location.state?.saved && readOnly && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-700">El inmueble se guardó correctamente.</p>}
-    <RdvUrbPropertyForm property={record} types={types} category={category} readOnly={readOnly} saving={saving} error={error} canWrite={canWrite} onSave={submit} onCancel={() => navigate(base)} onNew={() => navigate(`${base}/nuevo`)} />
+    <RdvUrbPropertyForm property={record} types={types} category={category} readOnly={readOnly} saving={saving} error={error} canWrite={canWrite} onDownload={download} downloading={downloading} onSave={submit} onCancel={() => navigate(base)} onNew={() => navigate(`${base}/nuevo`)} />
     {readOnly && children}
   </main>;
 }

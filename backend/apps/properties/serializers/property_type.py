@@ -10,12 +10,30 @@ class PropertyTypeSerializer(serializers.ModelSerializer):
 
     class Meta:
         model = PropertyType
-        fields = ("id", "name", "code", "is_active")
-        read_only_fields = ("id", "is_active")
+
+        fields = (
+            "id",
+            "name",
+            "code",
+            "prefix",
+            "is_active",
+        )
+
+        read_only_fields = (
+            "id",
+            "is_active",
+        )
 
     def validate(self, attrs):
+        """Impide asociar el catálogo global a una empresa."""
+
         if "company" in getattr(self, "initial_data", {}):
             raise serializers.ValidationError(
-                {"company": "La empresa se obtiene exclusivamente de X-Company-ID."}
+                {
+                    "company": (
+                        "El catálogo de tipos de inmuebles es global."
+                    )
+                }
             )
+
         return attrs

@@ -19,10 +19,10 @@ class PropertyAPITests(APITestCase):
             email="property-admin@example.test",
             role=role,
         )
-        cls.company = Company.objects.create(name="Empresa Uno")
+        cls.company = Company.objects.create(name="Empresa Uno", prefix="URBA")
         cls.other_company = Company.objects.create(name="Empresa Dos")
         cls.inactive_company = Company.objects.create(name="Inactiva", is_active=False)
-        cls.property_type = PropertyType.objects.create(name="Casa", code="casa")
+        cls.property_type = PropertyType.objects.get(prefix="RANCH")
 
     def setUp(self):
         self.client.credentials(
@@ -44,7 +44,7 @@ class PropertyAPITests(APITestCase):
             "land_area": "125.50",
             "construction_area": "90.25",
             "levels": 2,
-            "physical_details": {"parking_spaces": 2},
+            "physical_details": "Dos estacionamientos",
         }
 
     def test_creates_asset_and_property_atomically_with_sequential_code(self):
@@ -56,21 +56,21 @@ class PropertyAPITests(APITestCase):
         )
         self.assertEqual(first.status_code, 201, first.data)
         self.assertEqual(second.status_code, 201, second.data)
-        self.assertEqual(first.data["asset"]["code"], "INM-000001")
-        self.assertEqual(second.data["asset"]["code"], "INM-000002")
+        self.assertEqual(first.data["asset"]["code"], "URBA-RANCH-0001")
+        self.assertEqual(second.data["asset"]["code"], "URBA-RANCH-0002")
         asset = Asset.objects.get(pk=first.data["asset"]["id"])
         self.assertEqual(asset.company, self.company)
         self.assertEqual(asset.category, Asset.Category.PROPERTY)
         self.assertTrue(Property.objects.filter(asset=asset).exists())
         self.assertEqual(first.data["construction_area"], "90.25")
         self.assertEqual(first.data["levels"], 2)
-        self.assertEqual(first.data["physical_details"], {"parking_spaces": 2})
+        self.assertEqual(first.data["physical_details"], "Dos estacionamientos")
 
     def test_filters_every_property_by_header_company(self):
         own = self.client.post("/api/properties/properties/", self.payload(), format="json")
         other_asset = Asset.objects.create(
             company=self.other_company,
-            code="INM-000001",
+            code="URBA-RANCH-0001",
             name="Ajeno",
             category=Asset.Category.PROPERTY,
         )
@@ -132,13 +132,13 @@ class PropertyAPITests(APITestCase):
     def test_property_type_crud_requires_company_context(self):
         created = self.client.post(
             "/api/properties/types/",
-            {"name": "Bodega", "code": "bodega"},
+            {"name": "Bodega de prueba", "code": "bodega-prueba", "prefix": "TEST"},
             format="json",
         )
         self.assertEqual(created.status_code, 201, created.data)
         response = self.client.get("/api/properties/types/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data["count"], 2)
+        self.assertEqual(response.data["count"], PropertyType.objects.filter(is_active=True).count())
         self.assertEqual(
             self.client.delete(f"/api/properties/types/{created.data['id']}/").status_code,
             204,

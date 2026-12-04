@@ -5,7 +5,7 @@ from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.exceptions import NotFound, ValidationError
 
-from apps.properties.services.company_context import get_active_company
+from apps.companies.services.company_context import get_active_company
 
 from .models import (
     Company,

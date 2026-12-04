@@ -5,7 +5,7 @@ from rest_framework.viewsets import ModelViewSet
 from ..models import PropertyType
 from ..permissions import PropertyPermission
 from ..serializers import PropertyTypeSerializer
-from ..services.company_context import get_active_company
+from apps.companies.services.company_context import get_active_company
 
 
 class PropertyTypeViewSet(ModelViewSet):

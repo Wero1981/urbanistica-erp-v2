@@ -1,6 +1,6 @@
-/** Estado separado del formulario; el borrador pendiente nunca se envía a la API actual. */
+/** Estado y preparación del guardado inmobiliario; Vehículos conserva su borrador. */
 import { useState } from "react";
-import { rdvUrbGetPropertyValues, rdvUrbHasPropertyDraft, rdvUrbPropertyPayload } from "../utils/rdvUrbPropertyValues.js";
+import { rdvUrbGetPropertyValues, rdvUrbPropertyRequest } from "../utils/rdvUrbPropertyValues.js";
 
 export default function useRdvUrbPropertyForm(record, onSave) {
   const [values, setValues] = useState(() => rdvUrbGetPropertyValues(record));
@@ -19,9 +19,7 @@ export default function useRdvUrbPropertyForm(record, onSave) {
     setDraft((current) => ({ ...current, [field]: value }));
   }
   async function save() {
-    if (rdvUrbHasPropertyDraft(draft)) return;
-    if (await onSave(rdvUrbPropertyPayload(values))) setDirty(false);
+    if (await onSave(rdvUrbPropertyRequest(values, { editing: Boolean(record?.id) }))) setDirty(false);
   }
-  return { values, change, changeAsset, draft, changeDraft, dirty, save,
-    hasDraft: rdvUrbHasPropertyDraft(draft), discardDraft: () => setDraft({ payments: [] }) };
+  return { values, change, changeAsset, draft, changeDraft, dirty, save };
 }

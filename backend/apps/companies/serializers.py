@@ -19,10 +19,24 @@ class CompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = Company
         fields = (
-            "id", "name", "trade_name", "company_type", "rfc", "tax_regime",
-            "incorporation_date", "incorporation_deed", "notary_name", "notary_number",
-            "commercial_registry", "economic_activity", "website", "notes",
-            "is_active", "created_at", "updated_at",
+            "id",
+            "name",
+            "trade_name",
+            "prefix",
+            "company_type",
+            "rfc",
+            "tax_regime",
+            "incorporation_date",
+            "incorporation_deed",
+            "notary_name",
+            "notary_number",
+            "commercial_registry",
+            "economic_activity",
+            "website",
+            "notes",
+            "is_active",
+            "created_at",
+            "updated_at",
         )
         read_only_fields = ("id", "created_at", "updated_at")
 
@@ -285,7 +299,7 @@ class CompanyDocumentSerializer(serializers.ModelSerializer):
 
     def validate(self, attrs):
         from .services.documents import validate_document
-        from apps.properties.services.company_context import get_active_company
+        from apps.companies.services.company_context import get_active_company
         company = get_active_company(self.context["request"])
         if attrs["company"].pk != company.pk:
             raise serializers.ValidationError({"company": "La empresa no coincide con la activa."})

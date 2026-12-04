@@ -1,10 +1,15 @@
 """Serializadores de bienes patrimoniales e inmuebles."""
-
+from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
 
 from apps.companies.models import Company
-from ..models import Asset, Property, PropertyType
+
+from ..models import Asset, Property, PropertyType, PropertyPayment
+from .property_payment import PropertyPaymentSerializer
+from .property_document import PropertyDocumentSerializer
+from ..services.documents import schedule_property_file_deletion
+from ..services.property_identifier import generate_property_identifier
 
 
 class AssetSerializer(serializers.ModelSerializer):
@@ -25,6 +30,8 @@ class PropertySerializer(serializers.ModelSerializer):
     """Crea y actualiza un inmueble junto con su bien patrimonial."""
 
     asset = AssetSerializer()
+    payments = PropertyPaymentSerializer(many=True, required=False)
+    documents = PropertyDocumentSerializer(many=True, read_only=True)
     property_type = serializers.PrimaryKeyRelatedField(
         queryset=PropertyType.objects.filter(is_active=True),
     )
@@ -35,9 +42,34 @@ class PropertySerializer(serializers.ModelSerializer):
             "id", "asset", "property_type", "postal_code", "state",
             "municipality", "neighborhood", "street", "exterior_number",
             "interior_number", "land_area", "construction_area", "levels",
-            "physical_details",
+            "physical_details", "cadastral_key", "acquisition_date", "seller",
+            "initial_value", "deed_number", "public_registry", "notary_number",
+            "notary_name", "payments", "documents",
         )
         read_only_fields = ("id",)
+
+    def validate_payments(self, payments):
+        ids = [payment["id"] for payment in payments]
+        if len(ids) != len(set(ids)):
+            raise serializers.ValidationError("No repita identificadores de pagos.")
+        existing = PropertyPayment.objects.filter(pk__in=ids)
+        if self.instance is not None:
+            existing = existing.exclude(property=self.instance)
+        if existing.exists():
+            raise serializers.ValidationError("Uno de los pagos no pertenece a este inmueble.")
+        return payments
+
+    def save_payments(self, instance, payments):
+        if payments is None:
+            return
+        removed = instance.payments.exclude(pk__in=[payment["id"] for payment in payments])
+        for document in instance.documents.filter(payment__in=removed):
+            schedule_property_file_deletion(document)
+        removed.delete()
+        for payment in payments:
+            data = dict(payment)
+            payment_id = data.pop("id")
+            PropertyPayment.objects.update_or_create(property=instance, id=payment_id, defaults=data)
 
     def validate(self, attrs):
         """Impide asociar un inmueble a un bien de otra categoría."""
@@ -62,50 +94,80 @@ class PropertySerializer(serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"asset": "El bien patrimonial debe tener categoría property."}
             )
+
+        # Proteger la relación entre el tipo y el identificador.
+        if self.instance is not None:
+            property_type = attrs.get("property_type")
+
+            if (
+                property_type is not None
+                and property_type.pk != self.instance.property_type_id
+            ):
+                raise serializers.ValidationError(
+                    {
+                        "property_type": (
+                            "No se puede modificar el tipo de un "
+                            "inmueble registrado."
+                        )
+                    }
+                )
+
         return attrs
 
-    @staticmethod
-    def _next_asset_code(company):
-        """Calcula el siguiente código mientras la empresa está bloqueada."""
-
-        prefix = "INM-"
-        codes = Asset.objects.filter(
-            company=company,
-            code__startswith=prefix,
-        ).values_list("code", flat=True)
-        numbers = [
-            int(code[len(prefix):])
-            for code in codes
-            if code[len(prefix):].isdigit()
-        ]
-        return f"{prefix}{max(numbers, default=0) + 1:06d}"
 
     @transaction.atomic
     def create(self, validated_data):
         """Registra Asset y Property en una sola transacción."""
 
+        payments = validated_data.pop("payments", [])
         company = validated_data.pop("company")
         asset_data = validated_data.pop("asset")
-        locked_company = Company.objects.select_for_update().get(
-            pk=company.pk,
-            is_active=True,
-        )
+        property_type = validated_data["property_type"]
+
+        # Bloquear la empresa durante el registro patrimonial.
+        try:
+            locked_company = (
+                Company.objects
+                .select_for_update()
+                .get(
+                    pk=company.pk,
+                    is_active=True,
+                )
+            )
+        except Company.DoesNotExist as exc:
+            raise serializers.ValidationError(
+                {"company": "La empresa no se encuentra activa."}
+            ) from exc
+
+        # Generar el identificador mediante el servicio.
+        try:
+            identifier = generate_property_identifier(
+                company=locked_company,
+                property_type=property_type,
+            )
+        except DjangoValidationError as exc:
+            raise serializers.ValidationError(
+                {"identifier": exc.messages}
+            ) from exc
+
+        # Registrar el bien patrimonial.
         asset = Asset.objects.create(
             company=locked_company,
-            code=self._next_asset_code(locked_company),
+            code=identifier,
             category=Asset.Category.PROPERTY,
             **asset_data,
         )
-        if asset.category != Asset.Category.PROPERTY:
-            raise serializers.ValidationError(
-                {"asset": "El bien patrimonial debe tener categoría property."}
-            )
-        return Property.objects.create(asset=asset, **validated_data)
+
+        # Registrar la información específica del inmueble.
+        instance = Property.objects.create(asset=asset, **validated_data)
+        self.save_payments(instance, payments)
+        return instance
 
     @transaction.atomic
     def update(self, instance, validated_data):
         """Actualiza conjuntamente los datos patrimoniales y del inmueble."""
 
+        payments = validated_data.pop("payments", None)
         asset_data = validated_data.pop("asset", None)
         if instance.asset.category != Asset.Category.PROPERTY:
             raise serializers.ValidationError(
@@ -115,4 +177,6 @@ class PropertySerializer(serializers.ModelSerializer):
             for field, value in asset_data.items():
                 setattr(instance.asset, field, value)
             instance.asset.save(update_fields=(*asset_data.keys(), "updated_at"))
-        return super().update(instance, validated_data)
+        instance = super().update(instance, validated_data)
+        self.save_payments(instance, payments)
+        return instance
