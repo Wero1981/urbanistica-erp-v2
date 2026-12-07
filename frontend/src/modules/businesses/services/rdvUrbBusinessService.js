@@ -1,13 +1,40 @@
 import { rdvUrbApiClient, rdvUrbApiError } from "../../../core/http/rdvUrbApiClient.js";
 
 const rdvUrbBusinessPath = (id, suffix = "") => `/businesses/${encodeURIComponent(id)}/${suffix}`;
+
 const rdvUrbMultipart = (values) => {
   const form = new FormData();
   Object.entries(values).forEach(([key, value]) => { if (value !== null && value !== undefined && value !== "") form.append(key, value); });
   return form;
 };
 export const rdvUrbBusinessService = {
-  async list(companyId, params = {}) {
+ /**
+ * Consulta el catálogo de tipos de negocios activos.
+ */
+async listTypes(companyId) {
+  const rows = [];
+  let page = 1;
+  let next = true;
+
+  while (next) {
+    const { data } = await rdvUrbApiClient.get(
+      "/business-types/",
+      {
+        companyId,
+        params: { page },
+      }
+    );
+
+    rows.push(...(data.results ?? data));
+
+    next = Boolean(data.next);
+    page += 1;
+  }
+
+    return rows;
+  },
+
+  async list(companyId, params) {
     const rows = [];
     let page = 1;
     let next = true;
@@ -23,6 +50,17 @@ export const rdvUrbBusinessService = {
     return (await (id ? rdvUrbApiClient.patch(rdvUrbBusinessPath(id), payload, { companyId }) : rdvUrbApiClient.post("/businesses/", payload, { companyId }))).data;
   },
   async participations(companyId, id) { return (await rdvUrbApiClient.get(rdvUrbBusinessPath(id, "participations/"), { companyId })).data; },
+  async participationSummary(companyId, id, date = null) {
+  const { data } = await rdvUrbApiClient.get(
+      rdvUrbBusinessPath(id, "participation-summary/"),
+      {
+        companyId,
+        params: date ? { date } : {},
+      },
+    );
+
+    return data;
+  },
   async participate(companyId, id, payload) { return (await rdvUrbApiClient.post(rdvUrbBusinessPath(id, "participations/"), rdvUrbMultipart(payload), { companyId })).data; },
   async close(companyId, id, participationId, end_date) { return (await rdvUrbApiClient.patch(rdvUrbBusinessPath(id, `participations/${participationId}/`), { end_date }, { companyId })).data; },
   async distributions(companyId, id) { return (await rdvUrbApiClient.get(rdvUrbBusinessPath(id, "distributions/"), { companyId })).data; },

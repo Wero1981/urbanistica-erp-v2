@@ -15,7 +15,7 @@ from rest_framework.viewsets import GenericViewSet
 
 from apps.properties.permissions import PropertyPermission
 from apps.companies.services.company_context import get_active_company
-from ..models import Business, Distribution, Payment
+from ..models import Allocation, Business, Distribution, Payment
 from ..serializers import (
     BusinessSerializer,
     ParticipationSerializer,
@@ -23,9 +23,14 @@ from ..serializers import (
     DistributionInputSerializer,
     DistributionSerializer,
     PaymentSerializer,
+    ParticipationSummarySerializer,
 )
-from ..services import validate_participation, preview_distribution, create_allocations
-
+from ..services import (
+    validate_participation,
+    preview_distribution,
+    create_allocations,
+    get_participation_summary,
+)
 from .documents import private_download
 
 
@@ -42,7 +47,7 @@ class BusinessViewSet(
     def get_queryset(self):
         qs = (
             Business.objects.filter(company=get_active_company(self.request))
-            .select_related("company")
+            .select_related("company", "business_type")
             .prefetch_related("properties")
         )
         property_id = self.request.query_params.get("property")
@@ -66,6 +71,29 @@ class BusinessViewSet(
 
     def locked_business(self):
         return Business.objects.select_for_update().get(pk=self.get_object().pk)
+
+    @action(
+        detail=True,
+        methods=["get"],
+        url_path="participation-summary",
+    )
+    def participation_summary(self, request, pk=None):
+        """Consultar los porcentajes vigentes de un negocio."""
+
+        serializer = ParticipationSummarySerializer(
+            data=request.query_params,
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        business = self.get_object()
+
+        summary = get_participation_summary(
+            business=business,
+            reference_date=serializer.validated_data.get("date"),
+        )
+
+        return Response(summary)
 
     @action(detail=True, methods=["get", "post"])
     def participations(self, request, pk=None):
