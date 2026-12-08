@@ -12,7 +12,8 @@ from rest_framework.viewsets import ModelViewSet
 
 from ..models import Asset, Property
 from ..permissions import PropertyPermission
-from ..serializers import PropertySerializer
+from ..serializers import PropertySerializer, AssetOperationSerializer
+from ..models import AssetOperation
 from apps.companies.services.company_context import get_active_company
 from ..services.documents import (
     delete_property_file, save_property_documents, validate_property_document_changes,
@@ -25,12 +26,15 @@ class PropertyViewSet(ModelViewSet):
 
     def get_queryset(self):
         company = get_active_company(self.request)
+        statuses = (Asset.Status.ACTIVE,)
+        if self.request.query_params.get("status") in ("all", "history"):
+            statuses = (Asset.Status.ACTIVE, Asset.Status.INACTIVE, Asset.Status.SOLD)
         return Property.objects.select_related("asset", "property_type").prefetch_related(
             "payments", "documents",
         ).filter(
             asset__company=company,
             asset__category=Asset.Category.PROPERTY,
-            asset__status=Asset.Status.ACTIVE,
+            asset__status__in=statuses,
         ).order_by("asset__code", "id")
 
     def create(self, request, *args, **kwargs):
@@ -97,3 +101,17 @@ class PropertyViewSet(ModelViewSet):
         """La baja lógica conserva información y documentos del inmueble."""
         instance.asset.status = Asset.Status.INACTIVE
         instance.asset.save(update_fields=("status", "updated_at"))
+
+    @action(detail=True, methods=["get", "post"])
+    def operations(self, request, pk=None):
+        instance = self.get_object()
+        if request.method == "GET":
+            return Response(AssetOperationSerializer(instance.asset.operations.all(), many=True).data)
+        serializer = AssetOperationSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        with transaction.atomic():
+            asset = Asset.objects.select_for_update().get(pk=instance.asset_id)
+            operation = serializer.save(asset=asset)
+            asset.status = Asset.Status.SOLD if operation.kind == AssetOperation.Kind.SALE else Asset.Status.ACTIVE
+            asset.save(update_fields=("status", "updated_at"))
+        return Response(AssetOperationSerializer(operation).data, status=status.HTTP_201_CREATED)

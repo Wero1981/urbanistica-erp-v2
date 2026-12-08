@@ -13,6 +13,7 @@ class Asset(models.Model):
     class Status(models.TextChoices):
         ACTIVE = "active", "Activo"
         INACTIVE = "inactive", "Inactivo"
+        SOLD = "sold", "Vendido"
 
     company = models.ForeignKey(
         "companies.Company",

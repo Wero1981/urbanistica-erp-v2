@@ -19,6 +19,7 @@ import useRdvUrbParticipationSummary
 
 import RdvUrbParticipationSummary
   from "../components/RdvUrbParticipationSummary.jsx";
+import RdvUrbBusinessFinance from "../components/RdvUrbBusinessFinance.jsx";
 
 const RDV_URB_BUSINESS_SECTIONS = [
   { key: "general", label: "Datos del negocio" },
@@ -372,6 +373,7 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
           ]}
         />
       </section>
+      <RdvUrbBusinessFinance companyId={company.id} businessId={id} canWrite={canWrite} />
       <section id="business-profits" tabIndex={-1} className="space-y-3">
         <div className="flex flex-wrap justify-between gap-3">
           <h2 className="text-lg font-semibold">Utilidades · Alt+3</h2>

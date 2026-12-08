@@ -4,3 +4,6 @@ from .property import Property
 from .property_sequence import PropertySequence
 from .property_payment import PropertyPayment
 from .property_document import PropertyDocument
+from .vehicle import Vehicle
+from .operation import AssetOperation
+from .vehicle_payment import VehiclePayment

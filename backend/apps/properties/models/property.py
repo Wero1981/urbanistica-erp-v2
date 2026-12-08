@@ -21,7 +21,9 @@ class Property(models.Model):
     )
 
     # Domicilio
-    postal_code = models.CharField(max_length=5, blank=True)
+    postal_code = models.CharField(
+        max_length=5, 
+        blank=True)
     state = models.CharField(max_length=100, blank=True)
     municipality = models.CharField(max_length=150, blank=True)
     neighborhood = models.CharField(max_length=200, blank=True)

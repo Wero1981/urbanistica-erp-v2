@@ -41,6 +41,7 @@ async function rdvUrbListAllPropertyRecords(path, companyId) {
 
 export const rdvUrbPropertyService = {
   list: (companyId) => rdvUrbListAllPropertyRecords("/properties/properties/", companyId),
+  listVehicles: (companyId) => rdvUrbListAllPropertyRecords("/properties/vehicles/", companyId),
   listTypes: (companyId) => rdvUrbListAllPropertyRecords("/properties/types/", companyId),
 
   async get(companyId, id) {
@@ -49,6 +50,10 @@ export const rdvUrbPropertyService = {
       { companyId },
     );
     return data;
+  },
+  async getByCategory(companyId, id, category) {
+    if (category !== "vehicle") return this.get(companyId, id);
+    return (await rdvUrbApiClient.get(`/properties/vehicles/${encodeURIComponent(id)}/`, { companyId })).data;
   },
 
   async create(companyId, payload) {
@@ -59,6 +64,10 @@ export const rdvUrbPropertyService = {
     );
     return data;
   },
+  async createByCategory(companyId, payload, category) {
+    if (category !== "vehicle") return this.create(companyId, payload);
+    return (await rdvUrbApiClient.post("/properties/vehicles/", payload, { companyId })).data;
+  },
 
   async update(companyId, id, payload) {
     const { data } = await rdvUrbApiClient.patch(
@@ -67,6 +76,10 @@ export const rdvUrbPropertyService = {
       { companyId },
     );
     return data;
+  },
+  async updateByCategory(companyId, id, payload, category) {
+    if (category !== "vehicle") return this.update(companyId, id, payload);
+    return (await rdvUrbApiClient.patch(`/properties/vehicles/${encodeURIComponent(id)}/`, payload, { companyId })).data;
   },
 
   async downloadDocument(companyId, id, documentId) {
@@ -90,5 +103,8 @@ export const rdvUrbPropertyService = {
       `/properties/properties/${encodeURIComponent(id)}/`,
       { companyId },
     );
+  },
+  async removeVehicle(companyId, id) {
+    await rdvUrbApiClient.delete(`/properties/vehicles/${encodeURIComponent(id)}/`, { companyId });
   },
 };

@@ -23,6 +23,7 @@ from .business_type import BusinessType
 from .distribution import Distribution
 from .participation import Participation
 from .payment import Payment
+from .movement import FinancialCategory, FinancialMovement, FinancialPeriodClose
 
 __all__ = [
     "Allocation",
@@ -32,4 +33,5 @@ __all__ = [
     "Participation",
     "Payment",
     "business_document_path",
+    "FinancialCategory", "FinancialMovement", "FinancialPeriodClose",
 ]

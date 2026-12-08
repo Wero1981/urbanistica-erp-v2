@@ -2,5 +2,6 @@
 
 from .property import PropertyViewSet
 from .property_type import PropertyTypeViewSet
+from .vehicle import VehicleViewSet
 
-__all__ = ["PropertyViewSet", "PropertyTypeViewSet"]
+__all__ = ["PropertyViewSet", "PropertyTypeViewSet", "VehicleViewSet"]

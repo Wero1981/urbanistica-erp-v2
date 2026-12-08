@@ -2,9 +2,9 @@
 import { useState } from "react";
 import { rdvUrbGetPropertyValues, rdvUrbPropertyRequest } from "../utils/rdvUrbPropertyValues.js";
 
-export default function useRdvUrbPropertyForm(record, onSave) {
+export default function useRdvUrbPropertyForm(record, onSave, category = "property") {
   const [values, setValues] = useState(() => rdvUrbGetPropertyValues(record));
-  const [draft, setDraft] = useState({ payments: [] });
+  const [draft, setDraft] = useState(() => ({ payments: [], ...record }));
   const [dirty, setDirty] = useState(false);
   function change(field, value) {
     setDirty(true);
@@ -19,7 +19,10 @@ export default function useRdvUrbPropertyForm(record, onSave) {
     setDraft((current) => ({ ...current, [field]: value }));
   }
   async function save() {
-    if (await onSave(rdvUrbPropertyRequest(values, { editing: Boolean(record?.id) }))) setDirty(false);
+    const payload = category === "vehicle"
+      ? { asset: { name: `${draft.brand ?? ""} ${draft.model ?? ""}`.trim() }, ...draft, year: draft.year ? Number(draft.year) : null }
+      : rdvUrbPropertyRequest(values, { editing: Boolean(record?.id) });
+    if (await onSave(payload)) setDirty(false);
   }
   return { values, change, changeAsset, draft, changeDraft, dirty, save };
 }

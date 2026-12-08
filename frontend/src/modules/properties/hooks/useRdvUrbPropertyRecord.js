@@ -19,13 +19,9 @@ export default function useRdvUrbPropertyRecord(companyId, id, category) {
     async function load() {
       try {
         if (!companyId) throw new Error("Seleccione una empresa para continuar.");
-        if (category === "vehicle") {
-          if (id) throw new Error("La consulta de vehículos todavía no está disponible.");
-          return;
-        }
         const [catalog, current] = await Promise.all([
-          rdvUrbPropertyService.listTypes(companyId),
-          id ? rdvUrbPropertyService.get(companyId, id) : Promise.resolve(null),
+          category === "vehicle" ? Promise.resolve([]) : rdvUrbPropertyService.listTypes(companyId),
+          id ? rdvUrbPropertyService.getByCategory(companyId, id, category) : Promise.resolve(null),
         ]);
         if (active) { setTypes(catalog); setRecord(current); setLoadError(""); }
       } catch (err) { if (active) setLoadError(rdvUrbPropertyApiError(err)); }
@@ -36,12 +32,12 @@ export default function useRdvUrbPropertyRecord(companyId, id, category) {
   }, [companyId, id, category, attempt]);
 
   async function save(payload) {
-    if (lock.current || loading || loadError || category !== "property") return null;
+    if (lock.current || loading || loadError) return null;
     lock.current = true;
     setSaving(true);
     setError("");
     try {
-      const saved = id ? await rdvUrbPropertyService.update(companyId, id, payload) : await rdvUrbPropertyService.create(companyId, payload);
+      const saved = id ? await rdvUrbPropertyService.updateByCategory(companyId, id, payload, category) : await rdvUrbPropertyService.createByCategory(companyId, payload, category);
       if (saved?.id == null || !saved.asset || (id && String(saved.id) !== String(id))) throw new Error("No se pudo confirmar el registro guardado. Consulte el listado antes de reintentar.");
       return mounted.current ? saved : null;
     } catch (err) { if (mounted.current) setError(rdvUrbPropertyApiError(err)); return null; }

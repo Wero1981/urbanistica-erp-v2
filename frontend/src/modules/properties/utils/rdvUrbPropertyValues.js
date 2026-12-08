@@ -1,5 +1,22 @@
 /** Mapeo del contrato inmobiliario; documentos y pagos conservan sus relaciones. */
-const RDV_URB_PROPERTY_TEXT_FIELDS = ["postal_code", "state", "municipality", "neighborhood", "street", "exterior_number", "interior_number", "cadastral_key", "seller", "deed_number", "public_registry", "notary_number", "notary_name"];
+const RDV_URB_PROPERTY_TEXT_FIELDS = [
+  "postal_code",
+  "state",
+  "municipality",
+  "neighborhood",
+  "street",
+  "exterior_number",
+  "interior_number",
+  "cadastral_key",
+  "seller",
+  "deed_number",
+  "public_registry",
+  "notary_number",
+  "notary_name",
+];
+
+
+  
 export function rdvUrbGetPropertyValues(record) {
   return {
     asset: { name: record?.asset?.name ?? "", description: record?.asset?.description ?? "" },
