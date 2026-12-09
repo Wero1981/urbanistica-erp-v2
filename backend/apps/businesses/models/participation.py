@@ -4,7 +4,7 @@ from django.db import models
 
 from apps.companies.services.documents import CompanyDocumentStorage
 
-from . import business_document_path
+from .documents import business_document_path
 from .business import Business
 
 

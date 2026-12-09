@@ -6,7 +6,6 @@ from django.db import transaction
 from django.db.models import Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from django.db.models import Sum, Case, When, DecimalField, F
 
 from rest_framework import mixins, status
 from rest_framework.decorators import action
@@ -16,7 +15,7 @@ from rest_framework.viewsets import GenericViewSet
 
 from apps.properties.permissions import PropertyPermission
 from apps.companies.services.company_context import get_active_company
-from ..models import Allocation, Business, Distribution, Payment, FinancialCategory, FinancialMovement, FinancialPeriodClose
+from ..models import Business, Payment
 from ..serializers import (
     BusinessSerializer,
     ParticipationSerializer,
@@ -25,14 +24,25 @@ from ..serializers import (
     DistributionSerializer,
     PaymentSerializer,
     ParticipationSummarySerializer,
-    FinancialCategorySerializer, FinancialMovementSerializer, FinancialPeriodCloseSerializer,
+    FinancialCategorySerializer,
+    FinancialMovementSerializer,
+    FinancialPeriodCloseSerializer,
+    FinancialRangeSerializer,
 )
 from ..services import (
     validate_participation,
     preview_distribution,
-    create_allocations,
     get_participation_summary,
 )
+from ..services.distribution import confirm_distribution, register_payment
+from ..services.financial_movement import (
+    cancel_movement,
+    register_movement,
+    save_category,
+    seed_categories,
+)
+from ..services.financial_period import close_period, lock_business
+from ..services.financial_summary import financial_summary, movement_rows
 from .documents import private_download
 
 
@@ -63,21 +73,19 @@ class BusinessViewSet(
             qs = qs.filter(participations__partner_id=partner_id)
         return qs.distinct()
 
+    @transaction.atomic
     def perform_create(self, serializer):
-        business = serializer.save(company=get_active_company(self.request))
-        if not FinancialCategory.objects.filter(company=business.company).exists():
-            FinancialCategory.objects.bulk_create([
-                FinancialCategory(company=business.company, name="Ingresos operativos", kind=FinancialCategory.Kind.INCOME),
-                FinancialCategory(company=business.company, name="Gastos operativos", kind=FinancialCategory.Kind.EXPENSE),
-            ])
+        company = get_active_company(self.request)
+        seed_categories(company)
+        serializer.save(company=company)
 
     @transaction.atomic
     def update(self, request, *args, **kwargs):
-        Business.objects.select_for_update().get(pk=self.get_object().pk)
+        self.locked_business()
         return super().update(request, *args, **kwargs)
 
     def locked_business(self):
-        return Business.objects.select_for_update().get(pk=self.get_object().pk)
+        return lock_business(self.get_object())
 
     @action(
         detail=True,
@@ -170,44 +178,10 @@ class BusinessViewSet(
             return Response(DistributionSerializer(records, many=True).data)
         serializer = DistributionInputSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        data = serializer.validated_data
-        if not data.get("request_id") or not data.get("preview_token"):
-            raise ValidationError(
-                "Obtenga la vista previa antes de confirmar el reparto."
-            )
-        with transaction.atomic():
-            business = self.locked_business()
-            existing = business.distributions.filter(
-                request_id=data["request_id"]
-            ).first()
-            if existing:
-                if any(
-                    getattr(existing, k) != data[k]
-                    for k in ("period_start", "period_end", "total")
-                ):
-                    raise ValidationError(
-                        "La referencia de solicitud ya corresponde a otro reparto."
-                    )
-                return Response(DistributionSerializer(existing).data)
-            preview = preview_distribution(business, data)
-            if not preview["valid"]:
-                raise ValidationError(
-                    "Los porcentajes vigentes al cierre deben sumar 100 %."
-                )
-            if data["preview_token"] != preview["preview_token"]:
-                raise ValidationError(
-                    "La participación cambió. Actualice la vista previa antes de confirmar."
-                )
-            record = Distribution.objects.create(
-                business=business,
-                **{
-                    k: data[k]
-                    for k in ("period_start", "period_end", "total", "request_id")
-                },
-            )
-            create_allocations(record, preview["rows"])
+        record, created = confirm_distribution(self.get_object(), serializer.validated_data)
         return Response(
-            DistributionSerializer(record).data, status=status.HTTP_201_CREATED
+            DistributionSerializer(record).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
         )
 
     @action(
@@ -220,38 +194,13 @@ class BusinessViewSet(
         serializer = PaymentSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
 
-        with transaction.atomic():
-            business = self.locked_business()
-
-            allocation = get_object_or_404(
-                Allocation.objects.filter(distribution__business=business),
-                pk=allocation_id,
-            )
-            existing = allocation.payments.filter(
-                request_id=serializer.validated_data["request_id"]
-            ).first()
-            if existing:
-                if any(
-                    getattr(existing, k) != serializer.validated_data.get(k, "")
-                    for k in ("date", "amount", "reference")
-                ):
-                    raise ValidationError(
-                        "La referencia de solicitud ya corresponde a otro pago."
-                    )
-                return Response(PaymentSerializer(existing).data)
-            paid = sum((p.amount for p in allocation.payments.all()), Decimal("0"))
-            if serializer.validated_data["amount"] > allocation.amount - paid:
-                raise ValidationError(
-                    {
-                        "amount": "El importe excede el saldo pendiente del socio en este reparto."
-                    }
-                )
-            if serializer.validated_data["date"] < allocation.distribution.period_end:
-                raise ValidationError(
-                    {"date": "El pago no puede ser anterior al cierre del periodo."}
-                )
-            serializer.save(allocation=allocation)
-        return Response(serializer.data, status=status.HTTP_201_CREATED)
+        payment, created = register_payment(
+            self.get_object(), allocation_id, serializer.validated_data,
+        )
+        return Response(
+            PaymentSerializer(payment).data,
+            status=status.HTTP_201_CREATED if created else status.HTTP_200_OK,
+        )
 
     @action(
         detail=True, methods=["get"], url_path=r"payments/(?P<payment_id>\d+)/receipt"
@@ -306,64 +255,67 @@ class BusinessViewSet(
             )
         return Response(result)
 
-    @action(detail=True, methods=["get", "post"], url_path="movements")
+    @action(detail=True, methods=["get", "post"])
     def movements(self, request, pk=None):
         business = self.get_object()
         if request.method == "GET":
-            rows = business.movements.select_related("category", "property").all()
-            if request.query_params.get("from"):
-                rows = rows.filter(date__gte=request.query_params["from"])
-            if request.query_params.get("to"):
-                rows = rows.filter(date__lte=request.query_params["to"])
+            dates = FinancialRangeSerializer.from_query(request.query_params)
+            rows = movement_rows(business, **dates).select_related("category")
+            receipt = request.query_params.get("receipt")
+            if receipt == "with":
+                rows = rows.exclude(receipt="")
+            elif receipt == "without":
+                rows = rows.filter(receipt="")
+            elif receipt:
+                raise ValidationError({"receipt": "Seleccione un filtro de comprobantes válido."})
             return Response(FinancialMovementSerializer(rows, many=True).data)
         serializer = FinancialMovementSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        category = serializer.validated_data["category"]
-        if category.company_id != business.company_id:
-            raise ValidationError({"category": "La categoría no pertenece a la empresa activa."})
-        property_item = serializer.validated_data.get("property")
-        if property_item and (property_item.asset.company_id != business.company_id or not business.properties.filter(pk=property_item.pk).exists()):
-            raise ValidationError({"property": "El inmueble debe pertenecer al negocio."})
-        if FinancialPeriodClose.objects.filter(business=business, period_start__lte=serializer.validated_data["date"], period_end__gte=serializer.validated_data["date"]).exists():
-            raise ValidationError({"date": "El periodo ya está cerrado."})
-        return Response(FinancialMovementSerializer(serializer.save(business=business)).data, status=status.HTTP_201_CREATED)
+        movement = register_movement(business, serializer.validated_data)
+        return Response(FinancialMovementSerializer(movement).data, status=status.HTTP_201_CREATED)
 
     @action(detail=True, methods=["get", "post"], url_path="financial-categories")
     def financial_categories(self, request, pk=None):
-        business = self.get_object()
+        company = self.get_object().company
         if request.method == "GET":
-            rows = FinancialCategory.objects.filter(company=business.company, is_active=True)
+            rows = company.financial_categories.order_by("kind", "name")
+            if request.query_params.get("include_inactive") != "true":
+                rows = rows.filter(is_active=True)
             return Response(FinancialCategorySerializer(rows, many=True).data)
         serializer = FinancialCategorySerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        return Response(FinancialCategorySerializer(serializer.save(company=business.company)).data, status=status.HTTP_201_CREATED)
+        category = save_category(company, serializer.validated_data)
+        return Response(FinancialCategorySerializer(category).data, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=["patch"], url_path=r"financial-categories/(?P<category_id>\d+)")
+    def update_financial_category(self, request, pk=None, category_id=None):
+        serializer = FinancialCategorySerializer(data=request.data, partial=True)
+        serializer.is_valid(raise_exception=True)
+        category = save_category(self.get_object().company, serializer.validated_data, category_id)
+        return Response(FinancialCategorySerializer(category).data)
 
     @action(detail=True, methods=["get"], url_path="financial-summary")
     def financial_summary(self, request, pk=None):
-        rows = self.get_object().movements.filter(status=FinancialMovement.Status.POSTED)
-        income = sum((item.amount for item in rows.filter(category__kind=FinancialCategory.Kind.INCOME)), Decimal("0"))
-        expenses = sum((item.amount for item in rows.filter(category__kind=FinancialCategory.Kind.EXPENSE)), Decimal("0"))
-        return Response({"income": income, "expenses": expenses, "net": income - expenses})
+        dates = FinancialRangeSerializer.from_query(request.query_params)
+        return Response(financial_summary(self.get_object(), **dates))
 
     @action(detail=True, methods=["post"], url_path=r"movements/(?P<movement_id>\d+)/cancel")
     def cancel_movement(self, request, pk=None, movement_id=None):
-        business = self.get_object()
-        with transaction.atomic():
-            movement = get_object_or_404(FinancialMovement.objects.select_for_update(), pk=movement_id, business=business)
-            if FinancialPeriodClose.objects.filter(business=business, period_start__lte=movement.date, period_end__gte=movement.date).exists():
-                raise ValidationError("No se puede cancelar un movimiento de un periodo cerrado.")
-            movement.status = FinancialMovement.Status.CANCELLED
-            movement.cancelled_at = timezone.now()
-            movement.save(update_fields=("status", "cancelled_at"))
+        movement = cancel_movement(self.get_object(), movement_id)
         return Response(FinancialMovementSerializer(movement).data)
+
+    @action(detail=True, methods=["get"], url_path=r"movements/(?P<movement_id>\d+)/receipt")
+    def movement_receipt(self, request, pk=None, movement_id=None):
+        movement = get_object_or_404(self.get_object().movements.all(), pk=movement_id)
+        return private_download(movement.receipt)
 
     @action(detail=True, methods=["get", "post"], url_path="period-closes")
     def period_closes(self, request, pk=None):
         business = self.get_object()
         if request.method == "GET":
-            return Response(FinancialPeriodCloseSerializer(business.period_closes.all(), many=True).data)
+            rows = business.period_closes.order_by("-period_end", "-id")
+            return Response(FinancialPeriodCloseSerializer(rows, many=True).data)
         serializer = FinancialPeriodCloseSerializer(data=request.data)
         serializer.is_valid(raise_exception=True)
-        if serializer.validated_data["period_end"] < serializer.validated_data["period_start"]:
-            raise ValidationError({"period_end": "El cierre no puede ser anterior al inicio."})
-        return Response(FinancialPeriodCloseSerializer(serializer.save(business=business, closed_by=request.user)).data, status=status.HTTP_201_CREATED)
+        period = close_period(business, request.user, serializer.validated_data)
+        return Response(FinancialPeriodCloseSerializer(period).data, status=status.HTTP_201_CREATED)

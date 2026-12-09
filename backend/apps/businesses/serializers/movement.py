@@ -1,26 +1,30 @@
-from decimal import Decimal
+from pathlib import Path
+
 from rest_framework import serializers
-from ..models import FinancialCategory, FinancialMovement, FinancialPeriodClose
 
+from apps.companies.services.documents import validate_document
 
-class FinancialCategorySerializer(serializers.ModelSerializer):
-    class Meta:
-        model = FinancialCategory
-        fields = ("id", "name", "kind", "is_active")
-        read_only_fields = ("id",)
+from ..models import FinancialMovement
 
 
 class FinancialMovementSerializer(serializers.ModelSerializer):
     category_name = serializers.CharField(source="category.name", read_only=True)
+    kind = serializers.CharField(source="category.kind", read_only=True)
+    receipt_name = serializers.SerializerMethodField()
+
+    def get_receipt_name(self, obj):
+        return Path(obj.receipt.name).name if obj.receipt else ""
+
+    def validate_receipt(self, value):
+        validate_document(value)
+        return value
+
     class Meta:
         model = FinancialMovement
-        fields = ("id", "category", "category_name", "property", "date", "amount", "description", "reference", "payment_method", "status", "recurring", "receipt", "created_at", "cancelled_at")
+        fields = (
+            "id", "category", "category_name", "kind", "property", "date",
+            "amount", "description", "reference", "payment_method", "status",
+            "recurring", "receipt", "receipt_name", "created_at", "cancelled_at",
+        )
         read_only_fields = ("id", "status", "cancelled_at", "created_at")
-        extra_kwargs = {"receipt": {"write_only": True, "required": False}}
-
-
-class FinancialPeriodCloseSerializer(serializers.ModelSerializer):
-    class Meta:
-        model = FinancialPeriodClose
-        fields = ("id", "period_start", "period_end", "closed_at")
-        read_only_fields = ("id", "closed_at")
+        extra_kwargs = {"receipt": {"write_only": True}}

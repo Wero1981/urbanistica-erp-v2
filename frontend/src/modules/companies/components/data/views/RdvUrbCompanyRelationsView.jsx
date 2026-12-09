@@ -53,7 +53,6 @@ export default function RdvUrbCompanyRelationsView({ companyId, section }) {
           {partners.records.map((partner) => (
             <article key={partner.id} className="rounded-xl border border-slate-200 p-4">
               <Link className="font-medium underline" to={`/datos/socios/${partner.id}`}>{rdvUrbGetCompanyPersonName(partner.person)}</Link>
-              <p className="text-sm text-slate-600">{partner.ownership_percentage == null ? "Sin participación en el capital de la empresa" : `Participación en la empresa: ${partner.ownership_percentage}%`}</p>
               {partner.contribution_amount != null && <p className="text-sm text-slate-600">Aportación: ${Number(partner.contribution_amount).toLocaleString("es-MX")}</p>}
               {partner.person.rfc && <p className="text-sm text-slate-600">RFC: {partner.person.rfc}</p>}
             </article>

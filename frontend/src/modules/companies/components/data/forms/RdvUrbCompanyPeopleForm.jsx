@@ -23,7 +23,7 @@ const RDV_URB_EMPTY_PERSON = {
 /** Devuelve el estado inicial según el tipo de relación. */
 function rdvUrbCreateEmptyCompanyPersonRecord(kind) {
   return kind === "partner"
-    ? { person: RDV_URB_EMPTY_PERSON, ownership_percentage: "", contribution_amount: "", start_date: "", end_date: "", notes: "" }
+    ? { person: RDV_URB_EMPTY_PERSON, contribution_amount: "", start_date: "", end_date: "", notes: "" }
     : { person: RDV_URB_EMPTY_PERSON, position: "Representante legal", powers_description: "", power_deed_number: "", start_date: "", end_date: "", notes: "" };
 }
 
@@ -96,9 +96,9 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
     setError("");
     try {
       const payload = { ...form, person: { ...form.person } };
-      for (const key of ["id", "company", "created_at", "updated_at", "is_active"]) delete payload[key];
+      for (const key of ["id", "company", "created_at", "updated_at", "is_active", "ownership_percentage"]) delete payload[key];
       delete payload.person.id;
-      for (const key of ["ownership_percentage", "contribution_amount", "start_date", "end_date"]) {
+      for (const key of ["contribution_amount", "start_date", "end_date"]) {
         if (key in payload && payload[key] === "") payload[key] = null;
       }
       const savedRecord = editingId
@@ -137,9 +137,7 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
       header: "RFC",
       render: (record) => record.person.rfc || "—",
     },
-    partner
-      ? { key: "ownership_percentage", header: "Participación (%)" }
-      : { key: "position", header: "Cargo" },
+    ...(!partner ? [{ key: "position", header: "Cargo" }] : []),
     {
       key: "actions",
       header: "Acciones",
@@ -273,9 +271,6 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
 
           {partner ? (
             <>
-              <RdvFormField id="partner-percentage" label="Participación en la empresa (%)">
-                <RdvInput id="partner-percentage" name="ownership_percentage" type="number" min="0.01" max="100" step="0.01" value={form.ownership_percentage ?? ""} onChange={change} disabled={saving} />
-              </RdvFormField>
               <RdvFormField id="partner-contribution" label="Aportación de capital">
                 <RdvInput id="partner-contribution" name="contribution_amount" type="number" min="0" step="0.01" value={form.contribution_amount} onChange={change} disabled={saving} />
               </RdvFormField>

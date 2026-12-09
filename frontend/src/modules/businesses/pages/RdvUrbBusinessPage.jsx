@@ -25,6 +25,7 @@ const RDV_URB_BUSINESS_SECTIONS = [
   { key: "general", label: "Datos del negocio" },
   { key: "partners", label: "Socios" },
   { key: "profits", label: "Utilidades" },
+  { key: "finance", label: "Ingresos y gastos" },
 ];
 
 export default function RdvUrbBusinessPage({ create = false }) {
@@ -129,6 +130,8 @@ function RdvUrbBusinessList({ companyId, canWrite }) {
 function RdvUrbBusinessDetail({ company, id, canWrite }) {
   const navigate = useNavigate();
   const [form, setForm] = useState(null);
+  const [financeMode, setFinanceMode] = useState(null);
+  const [financeFilters, setFinanceFilters] = useState({});
   const [message, setMessage] = useState("");
   const download = useRdvUrbBusinessMutation();
   const query = useRdvUrbBusinessQuery(
@@ -147,7 +150,7 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
   );
   useRdvCaptureShortcuts({
     scope: "business.detail",
-    busy: Boolean(form),
+    busy: Boolean(form || financeMode),
     sections: RDV_URB_BUSINESS_SECTIONS,
     onSection: (key) => {
       const el = document.getElementById(`business-${key}`);
@@ -166,6 +169,7 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
   }
   function open(value) {
     setMessage("");
+    setFinanceMode(null);
     setForm(value);
   }
   const cancel = () => setForm(null);
@@ -202,7 +206,7 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
         <RdvUrbBusinessParticipationForm {...props} record={form.record} />
       );
     if (form.type === "distribution")
-      return <RdvUrbBusinessDistributionForm {...props} />;
+      return <RdvUrbBusinessDistributionForm {...props} period={financeFilters} />;
     if (form.type === "payment")
       return (
         <RdvUrbBusinessPaymentForm
@@ -373,7 +377,17 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
           ]}
         />
       </section>
-      <RdvUrbBusinessFinance companyId={company.id} businessId={id} canWrite={canWrite} />
+      <RdvUrbBusinessFinance
+        companyId={company.id}
+        businessId={id}
+        properties={record.properties}
+        canWrite={canWrite}
+        mode={financeMode}
+        onModeChange={setFinanceMode}
+        filters={financeFilters}
+        onFilter={setFinanceFilters}
+        onDistribute={() => open({ type: "distribution" })}
+      />
       <section id="business-profits" tabIndex={-1} className="space-y-3">
         <div className="flex flex-wrap justify-between gap-3">
           <h2 className="text-lg font-semibold">Utilidades · Alt+3</h2>

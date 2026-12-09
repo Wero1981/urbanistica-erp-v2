@@ -1,4 +1,5 @@
 import { useState } from "react";
+import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 import RdvUrbBusinessField from "./RdvUrbBusinessField.jsx";
 import RdvUrbBusinessAttachment from "./RdvUrbBusinessAttachment.jsx";
 import RdvUrbBusinessCapture from "./RdvUrbBusinessCapture.jsx";
@@ -15,6 +16,9 @@ export default function RdvUrbBusinessPaymentForm({ companyId, businessId, alloc
       <RdvUrbBusinessField name="amount" label="Importe del pago" values={values} onChange={setValues} type="number" min="0.01" max={allocation.balance} step="0.01" required disabled={mutation.busy} />
       <RdvUrbBusinessField name="reference" label="Referencia" values={values} onChange={setValues} maxLength={200} disabled={mutation.busy} />
     </div>
+    <RdvButton type="button" variant="secondary" disabled={mutation.busy} onClick={() => setValues({ ...values, amount: allocation.balance })}>
+      Usar saldo completo
+    </RdvButton>
     <RdvUrbBusinessAttachment label="Adjuntar comprobante de pago" file={values.receipt} onChange={(receipt) => setValues({ ...values, receipt })} disabled={mutation.busy} />
   </RdvUrbBusinessCapture>;
 }

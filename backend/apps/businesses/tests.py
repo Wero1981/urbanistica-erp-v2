@@ -22,6 +22,8 @@ from .models import (
     Participation,
     Allocation,
     Distribution,
+    FinancialCategory,
+    FinancialMovement,
     Payment,
 )
 
@@ -171,6 +173,20 @@ class BusinessFlowTests(APITestCase):
             format="multipart",
         )
 
+    def movement(self, kind="income", **changes):
+        category = FinancialCategory.objects.get(company=self.company, kind=kind)
+        return self.client.post(
+            self.url + "movements/",
+            {
+                "category": category.pk,
+                "date": "2026-01-15",
+                "amount": "1000.00",
+                "payment_method": "transfer",
+                **changes,
+            },
+            format="multipart",
+        )
+
     def distribution(
         self,
         total="1000.00",
@@ -185,6 +201,13 @@ class BusinessFlowTests(APITestCase):
             "total": total,
             "request_id": str(uuid4()),
         }
+
+        FinancialMovement.objects.get_or_create(
+            business_id=self.business_id,
+            category=FinancialCategory.objects.get(company=self.company, kind="income"),
+            date=start,
+            defaults={"amount": Decimal(total), "payment_method": "transfer"},
+        )
 
         preview = self.client.post(
             self.url + "preview/",
@@ -989,3 +1012,88 @@ class BusinessFlowTests(APITestCase):
             response.status_code,
             400,
         )
+
+    def test_financial_movements_receipts_and_period_closes(self):
+        bad_receipt = SimpleUploadedFile("mal.pdf", b"bad")
+        self.assertEqual(self.movement(receipt=bad_receipt).status_code, 400)
+        self.assertEqual(self.movement(property=self.foreign_property.pk).status_code, 400)
+
+        category = FinancialCategory.objects.get(company=self.company, kind="expense")
+        category_url = self.url + f"financial-categories/{category.pk}/"
+        self.assertEqual(self.client.patch(category_url, {"is_active": False}).status_code, 200)
+        self.assertEqual(self.movement("expense").status_code, 400)
+        self.assertEqual(self.client.patch(category_url, {"is_active": True}).status_code, 200)
+
+        receipt = SimpleUploadedFile("ingreso.pdf", b"%PDF-1.4")
+        income = self.movement(receipt=receipt, property=self.property.pk)
+        self.assertEqual(income.status_code, 201, income.data)
+        self.assertNotIn("receipt", income.data)
+        self.assertEqual(income.data["receipt_name"], "ingreso.pdf")
+        receipt_url = self.url + f"movements/{income.data['id']}/receipt/"
+        download = self.client.get(receipt_url)
+        self.assertEqual(download.status_code, 200)
+        self.assertEqual(b"".join(download.streaming_content), b"%PDF-1.4")
+        self.assertEqual(download["Cache-Control"], "private, no-store")
+        self.client.credentials(HTTP_X_COMPANY_ID=str(self.other.pk))
+        self.assertEqual(self.client.get(receipt_url).status_code, 404)
+        self.client.credentials(HTTP_X_COMPANY_ID=str(self.company.pk))
+
+        expense = self.movement("expense", amount="125.05")
+        self.assertEqual(expense.status_code, 201, expense.data)
+        self.assertEqual(self.movement(date="2026-02-01", amount="50.00").status_code, 201)
+        totals_url = self.url + "financial-summary/"
+        totals = self.client.get(totals_url, {"from": "2026-01-01", "to": "2026-01-31"})
+        self.assertEqual(totals.data["net"], "874.95")
+        self.assertEqual(self.client.get(totals_url, {"from": "invalid"}).status_code, 400)
+        with_receipts = self.client.get(self.url + "movements/", {"receipt": "with"})
+        self.assertEqual([row["id"] for row in with_receipts.data], [income.data["id"]])
+
+        cancel_url = self.url + f"movements/{expense.data['id']}/cancel/"
+        cancelled = self.client.post(cancel_url)
+        self.assertEqual(cancelled.data["status"], "cancelled")
+        self.assertEqual(self.client.post(cancel_url).data["cancelled_at"], cancelled.data["cancelled_at"])
+
+        close_url = self.url + "period-closes/"
+        period = {"period_start": "2026-01-01", "period_end": "2026-01-31"}
+        self.assertEqual(self.client.post(close_url, period).status_code, 201)
+        self.assertEqual(self.client.post(close_url, {**period, "period_end": "2026-02-01"}).status_code, 400)
+        self.assertEqual(self.client.post(close_url, {**period, "period_start": "2026-01-31"}).status_code, 400)
+        self.assertEqual(self.movement().status_code, 400)
+        self.assertEqual(self.client.post(self.url + f"movements/{income.data['id']}/cancel/").status_code, 400)
+
+    def test_distributions_cannot_exceed_actual_profit(self):
+        self.assertEqual(self.participation().status_code, 201)
+        income = self.movement()
+        self.assertEqual(income.status_code, 201)
+        self.assertEqual(self.movement("expense", amount="250.00").status_code, 201)
+        data = {
+            "period_start": "2026-01-01",
+            "period_end": "2026-01-31",
+            "total": "750.01",
+            "request_id": str(uuid4()),
+        }
+        self.assertEqual(self.client.post(self.url + "preview/", data).status_code, 400)
+        data["total"] = "750.00"
+        preview = self.client.post(self.url + "preview/", data)
+        self.assertEqual(preview.data["available"], "750.00")
+        data["preview_token"] = preview.data["preview_token"]
+        expense = self.movement("expense", amount="0.01")
+        self.assertEqual(self.client.post(self.url + "distributions/", data).status_code, 400)
+        self.client.post(self.url + f"movements/{expense.data['id']}/cancel/")
+        distribution = self.client.post(self.url + "distributions/", data)
+        self.assertEqual(distribution.status_code, 201, distribution.data)
+        self.assertEqual(self.client.post(self.url + "distributions/", data).status_code, 200)
+        self.assertEqual(self.movement("expense", amount="0.01").status_code, 400)
+        self.assertEqual(self.client.post(self.url + f"movements/{income.data['id']}/cancel/").status_code, 400)
+        self.assertEqual(self.client.get(self.url + "financial-summary/").data["pending"], "750.00")
+
+        allocation_id = distribution.data["allocations"][0]["id"]
+        payment = self.client.post(
+            self.url + f"allocations/{allocation_id}/payments/",
+            {"date": "2026-02-01", "amount": "750.00", "request_id": str(uuid4())},
+        )
+        self.assertEqual(payment.status_code, 201, payment.data)
+        totals = self.client.get(self.url + "financial-summary/", {"to": "2026-01-31"}).data
+        self.assertEqual(totals["net"], "750.00")
+        self.assertEqual(totals["paid"], "750.00")
+        self.assertEqual(totals["pending"], "0.00")

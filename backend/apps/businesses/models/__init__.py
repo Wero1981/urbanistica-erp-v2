@@ -1,29 +1,15 @@
 """Modelos del módulo de Negocios."""
 
-from uuid import uuid4
-
-
-def business_document_path(instance, filename):
-    """Genera la ruta privada de los documentos del negocio."""
-    business = (
-        instance.business
-        if isinstance(instance, Participation)
-        else instance.allocation.distribution.business
-    )
-
-    return (
-        f"companies/{business.company_id}/businesses/"
-        f"{business.pk}/{uuid4().hex}/{filename}"
-    )
-
-
 from .allocation import Allocation
 from .business import Business
 from .business_type import BusinessType
 from .distribution import Distribution
+from .documents import business_document_path
 from .participation import Participation
 from .payment import Payment
-from .movement import FinancialCategory, FinancialMovement, FinancialPeriodClose
+from .financial_category import FinancialCategory
+from .financial_period_close import FinancialPeriodClose
+from .movement import FinancialMovement
 
 __all__ = [
     "Allocation",
@@ -33,5 +19,7 @@ __all__ = [
     "Participation",
     "Payment",
     "business_document_path",
-    "FinancialCategory", "FinancialMovement", "FinancialPeriodClose",
+    "FinancialCategory",
+    "FinancialMovement",
+    "FinancialPeriodClose",
 ]

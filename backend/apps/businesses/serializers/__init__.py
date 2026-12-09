@@ -17,7 +17,9 @@ from .payment import PaymentSerializer
 
 from .business_type import BusinessTypeSerializer
 from .participation_summary import ParticipationSummarySerializer
-from .movement import FinancialCategorySerializer, FinancialMovementSerializer, FinancialPeriodCloseSerializer
+from .financial_category import FinancialCategorySerializer
+from .financial_period import FinancialPeriodCloseSerializer, FinancialRangeSerializer
+from .movement import FinancialMovementSerializer
 
 __all__ = [
     "BusinessSerializer",
@@ -29,5 +31,8 @@ __all__ = [
     "PaymentSerializer",
     "BusinessTypeSerializer",
     "ParticipationSummarySerializer",
-    "FinancialCategorySerializer", "FinancialMovementSerializer", "FinancialPeriodCloseSerializer",
+    "FinancialCategorySerializer",
+    "FinancialMovementSerializer",
+    "FinancialPeriodCloseSerializer",
+    "FinancialRangeSerializer",
 ]
