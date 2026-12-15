@@ -1,6 +1,6 @@
 import axios from 'axios';
 import { rdvUrbSessionStore } from "../auth/services/rdvUrbSessionStore.js";
-export const rdvUrbApiClient = axios.create({ baseURL: import.meta.env.VITE_API_URL || 'http://localhost:8000/api', timeout: 15000 });
+export const rdvUrbApiClient = axios.create({ baseURL: import.meta.env.VITE_API_URL || '/api', timeout: 15000 });
 rdvUrbApiClient.interceptors.request.use((config) => {
   const token = rdvUrbSessionStore.getToken();
   if (token && !config.public) config.headers.Authorization = `Bearer ${token}`;
