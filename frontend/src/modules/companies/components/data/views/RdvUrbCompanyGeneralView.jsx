@@ -25,7 +25,7 @@ export default function RdvUrbCompanyGeneralView({ company }) {
         Información general
       </h2>
 
-      <dl className="mt-6 grid gap-6 md:grid-cols-2">
+      <dl className="rdv-urb-grid mt-2">
         <RdvDataField
           label="Razón social o nombre completo"
           value={company.name}
@@ -55,6 +55,8 @@ export default function RdvUrbCompanyGeneralView({ company }) {
           label="Observaciones"
           value={company.notes}
         />
+        <RdvDataField label="RFC" value={company.rfc}/>
+        <RdvDataField label="Régimen fiscal" value={company.tax_regime}/>
       </dl>
     </section>
   );

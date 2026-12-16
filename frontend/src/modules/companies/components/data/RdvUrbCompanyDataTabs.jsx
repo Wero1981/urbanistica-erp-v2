@@ -7,7 +7,7 @@
  * @module modules/companies/components/data/RdvUrbCompanyDataTabs
  */
 
-import RdvTabs from "../../../../shared/components/ui/RdvTabs.jsx";
+import RdvUrbBottomTabs from "../../../../shared/components/workspace/RdvUrbBottomTabs.jsx";
 
 import {
   useRdvUrbSectionShortcuts,
@@ -39,7 +39,7 @@ export default function RdvUrbCompanyDataTabs({
   });
 
   return (
-    <RdvTabs
+    <RdvUrbBottomTabs
       items={tabs}
       value={value}
       onChange={onChange}

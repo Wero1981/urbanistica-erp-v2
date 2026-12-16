@@ -1,3 +1,5 @@
+import RdvUrbWorkspace from "../../../shared/components/workspace/RdvUrbWorkspace.jsx";
+import RdvUrbPageHeader from "../../../shared/components/workspace/RdvUrbPageHeader.jsx";
 /** Listados patrimoniales con consulta accesible a todos los roles autorizados. */
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
@@ -5,7 +7,7 @@ import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
 import { useRdvUrbCompany } from "../../companies/index.js";
 import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 import RdvDataTable from "../../../shared/components/tables/RdvDataTable.jsx";
-import RdvPageHeader from "../../../shared/components/layout/RdvPageHeader.jsx";
+
 import RdvInput from "../../../shared/components/ui/RdvInput.jsx";
 import useRdvUrbPropertyList from "../hooks/useRdvUrbPropertyList.js";
 import useRdvUrbPropertyShortcuts from "../hooks/useRdvUrbPropertyShortcuts.js";
@@ -43,12 +45,14 @@ function RdvUrbPropertyListScreen({ companyId, category }) {
     {canWrite && <Link to={`${base}/${row.id}/editar`} className="rounded-lg border px-3 py-1.5 text-sm">Editar</Link>}
     {role === "administrador" && <button type="button" disabled={busy} onClick={() => remove(row)} className="rounded-lg border border-red-200 px-3 py-1.5 text-sm text-red-700">Dar de baja</button>}
   </div> });
-  return <main className="space-y-6">
+  return <RdvUrbWorkspace>
     <Link to="/propiedades" className="text-sm text-slate-600">← Volver a Propiedades</Link>
-    <RdvPageHeader title={plural} description="Patrimonio de la empresa activa." actions={canWrite && <Link to={`${base}/nuevo`} aria-keyshortcuts="Alt+n" className="rounded-xl bg-slate-900 px-5 py-3 text-sm text-white">Nuevo {singular} <kbd>Alt+N</kbd></Link>} />
-    <RdvDataTable columns={columns} data={filtered} loading={loading} error={error} caption={`${plural} registrados`} emptyTitle={query ? `No se encontraron ${plural.toLowerCase()}` : `No hay ${plural.toLowerCase()} registrados`} toolbar={<>
+    <RdvUrbPageHeader title={plural} description="Patrimonio de la empresa activa." actions={canWrite && <Link to={`${base}/nuevo`} aria-keyshortcuts="Alt+n" className="rounded bg-primary px-2 py-1 text-white">Nuevo {singular} <kbd>Alt+N</kbd></Link>} />
+    <div className="rdv-urb-compact min-h-0 flex-1 overflow-auto">
+    <RdvDataTable compact columns={columns} data={filtered} loading={loading} error={error} caption={`${plural} registrados`} emptyTitle={query ? `No se encontraron ${plural.toLowerCase()}` : `No hay ${plural.toLowerCase()} registrados`} toolbar={<>
       <RdvInput id="property-search" type="search" aria-label={`Buscar ${plural.toLowerCase()}`} value={search} onChange={(event) => setSearch(event.target.value)} placeholder={vehicle ? "Buscar por marca, modelo, NIV o placas" : "Buscar por código, nombre, tipo o ubicación"} className="sm:max-w-md" />
       {error && <button type="button" disabled={loading} onClick={retry} className="rounded-xl border px-4 py-2 text-sm">Reintentar</button>}
     </>} />
-  </main>;
+    </div>
+  </RdvUrbWorkspace>;
 }

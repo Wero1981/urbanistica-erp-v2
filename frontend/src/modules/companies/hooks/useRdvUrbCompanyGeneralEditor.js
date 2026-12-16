@@ -85,6 +85,7 @@ export default function useRdvUrbCompanyGeneralEditor(company, onSaved) {
       setSuccess("Todos los datos generales, el domicilio y los adjuntos se guardaron correctamente.");
       try { await onSaved?.(); }
       catch { setError("Los datos se guardaron, pero no fue posible actualizar el nombre en la cabecera. Recargue la ficha."); }
+      return true;
     } catch (err) {
       setError(`No se pudo guardar ${stage}: ${rdvUrbApiError(err)} Los cambios ya confirmados se conservan; reintente para completar los pendientes.`);
     } finally {

@@ -13,8 +13,8 @@ export default function RdvUrbCompanyDocumentFields({ controller, representative
   return <section className={compact ? "space-y-2" : "mt-6 space-y-4"} aria-label="Documentos adjuntos">
     {loading && <p role="status">Cargando adjuntos...</p>}
     {error && <p role="alert" className="text-red-700">{error} <button type="button" onClick={reload} disabled={busy || disabled} className="underline">Reintentar consulta</button></p>}
-    <div className={compact ? "grid gap-3 lg:grid-cols-3" : "grid gap-4 md:grid-cols-2"}>
-      {types.map(([type, label]) => <div key={type} className="min-w-0 rounded-xl border border-slate-200 p-3">
+    <div className="rdv-urb-grid">
+      {types.map(([type, label]) => <div key={type} className="min-w-0 border-t border-border py-2">
         <h3 className="font-medium">{label}</h3>
         {documents.filter((record) => record.document_type === type).map((record) => <div key={record.id} className="my-2 space-y-1 break-words text-sm">
           <button type="button" disabled={busy || disabled} onClick={() => download(record)} className="underline">Descargar {record.filename || record.title}</button>

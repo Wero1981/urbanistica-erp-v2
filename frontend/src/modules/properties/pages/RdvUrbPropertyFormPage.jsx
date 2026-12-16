@@ -1,3 +1,5 @@
+import RdvUrbWorkspace from "../../../shared/components/workspace/RdvUrbWorkspace.jsx";
+import RdvUrbPageHeader from "../../../shared/components/workspace/RdvUrbPageHeader.jsx";
 /** Ficha de información y captura de patrimonio en una sola pantalla. */
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useRdvUrbCompany } from "../../companies/index.js";
@@ -33,16 +35,14 @@ function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrit
     <button type="button" onClick={retry} className="rounded-xl border px-4 py-2">Reintentar</button>
     <Link to={base} className="ml-4 underline">Volver al listado</Link>
   </section>;
-  return <main className="space-y-6">
-    <header className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white p-6">
-      <div><p className="text-sm text-slate-500">Propiedades · {readOnly ? "Información" : id ? "Editar" : "Nuevo"}</p>
-        <h1 className="mt-2 text-2xl font-bold">{readOnly ? record?.asset?.name || `Información del ${label}` : `${id ? "Editar" : "Nuevo"} ${label}`}</h1>
-        {record?.asset?.code && <p className="mt-2 text-sm text-slate-500">{record.asset.code}</p>}
-      </div>
-      {readOnly && canWrite && <Link to={`${base}/${id}/editar`} className="rounded-xl bg-slate-900 px-5 py-3 text-sm text-white">Editar información</Link>}
-    </header>
-    {location.state?.saved && readOnly && <p role="status" className="rounded-xl bg-green-50 p-4 text-green-700">El inmueble se guardó correctamente.</p>}
-    <RdvUrbPropertyForm property={record} types={types} category={category} readOnly={readOnly} saving={saving} error={error} canWrite={canWrite} onDownload={download} downloading={downloading} onSave={submit} onCancel={() => navigate(base)} onNew={() => navigate(`${base}/nuevo`)} />
-    {readOnly && children}
-  </main>;
+  return <RdvUrbWorkspace>
+    <RdvUrbPageHeader
+      title={readOnly ? record?.asset?.name || `Información del ${label}` : `${id ? "Editar" : "Nuevo"} ${label}`}
+      description={record?.asset?.code}
+      actions={readOnly && canWrite && <Link to={`${base}/${id}/editar`} className="rounded border border-border px-2 py-1">Editar información</Link>}/>
+    {location.state?.saved && readOnly && <p role="status" className="px-3 text-success">El {label} se guardó correctamente.</p>}
+    <RdvUrbPropertyForm property={record} types={types} category={category} readOnly={readOnly} saving={saving} error={error} canWrite={canWrite} onDownload={download} downloading={downloading} onSave={submit} onCancel={() => navigate(base)} onNew={() => navigate(`${base}/nuevo`)}>
+      {children}
+    </RdvUrbPropertyForm>
+  </RdvUrbWorkspace>;
 }

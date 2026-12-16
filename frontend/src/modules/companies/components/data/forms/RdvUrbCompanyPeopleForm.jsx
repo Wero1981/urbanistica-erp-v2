@@ -1,38 +1,18 @@
+import useRdvUrbCompanyPeople from "../../../hooks/useRdvUrbCompanyPeople.js";
 /** Formulario reutilizable para socios y representantes legales. */
 
 import { Link } from "react-router-dom";
-import { useMemo, useRef, useState } from "react";
+import RdvUrbField from "../../../../../shared/components/workspace/RdvUrbField.jsx";
+import { useRef } from "react";
 import useRdvCaptureShortcuts from "../../../../../core/navigation/hooks/useRdvCaptureShortcuts.js";
 import RdvUrbCompanyDocuments from "../RdvUrbCompanyDocuments.jsx";
 
-import { rdvUrbApiError } from "../../../../../core/http/rdvUrbApiClient.js";
-import { useRdvUrbAuth } from "../../../../../core/auth/hooks/useRdvUrbAuth.js";
-import useRdvUrbCompanyRecords from "../../../hooks/useRdvUrbCompanyRecords.js";
 import RdvDataTable from "../../../../../shared/components/tables/RdvDataTable.jsx";
 import RdvForm from "../../../../../shared/components/ui/RdvForm.jsx";
 import RdvFormField from "../../../../../shared/components/ui/RdvFormField.jsx";
 import RdvInput from "../../../../../shared/components/ui/RdvInput.jsx";
 import RdvSelect from "../../../../../shared/components/ui/RdvSelect.jsx";
 import RdvTextarea from "../../../../../shared/components/ui/RdvTextarea.jsx";
-
-const RDV_URB_EMPTY_PERSON = {
-  person_type: "fisica", first_name: "", last_name: "", business_name: "",
-  rfc: "", curp: "", email: "", phone: "", nationality: "Mexicana", notes: "",
-};
-
-/** Devuelve el estado inicial según el tipo de relación. */
-function rdvUrbCreateEmptyCompanyPersonRecord(kind) {
-  return kind === "partner"
-    ? { person: RDV_URB_EMPTY_PERSON, contribution_amount: "", start_date: "", end_date: "", notes: "" }
-    : { person: RDV_URB_EMPTY_PERSON, position: "Representante legal", powers_description: "", power_deed_number: "", start_date: "", end_date: "", notes: "" };
-}
-
-/** Obtiene el nombre visible de una persona física o moral. */
-function rdvUrbGetCompanyPersonName(person) {
-  return person.person_type === "moral"
-    ? person.business_name
-    : `${person.first_name} ${person.last_name}`.trim();
-}
 
 /**
  * Administra múltiples socios o representantes de una empresa.
@@ -41,108 +21,38 @@ function rdvUrbGetCompanyPersonName(person) {
  * @param {"partner"|"representative"} props.kind - Tipo de relación.
  * @param {number|string} props.companyId - Empresa activa.
  * @param {Object} props.service - Servicio CRUD.
+ * @param {(record: object) => void} [props.onCreated] - Abre solo el alta y devuelve el registro guardado.
  * @param {() => void} props.onComplete - Avanza después de guardar.
  * @param {() => void} props.onCancel - Cancela la captura.
  */
-export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onComplete, onSelected, onCancel }) {
+export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onComplete, onSelected, onCancel, onCreated, onDirty, onBusy, readOnly = false }) {
   const captureRef = useRef(null);
-  const saveLock = useRef(false);
-  const { role } = useRdvUrbAuth();
-  const { records, loading, error, setError, reload } = useRdvUrbCompanyRecords(companyId, service);
-  const [form, setForm] = useState(() => rdvUrbCreateEmptyCompanyPersonRecord(kind));
-  const [editingId, setEditingId] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const partner = kind === "partner";
-  const [showForm, setShowForm] = useState(false);
-  const [search, setSearch] = useState("");
-  const [recordSaved, setRecordSaved] = useState(false);
-  const plural = partner ? "socios" : "representantes legales";
-  const [documentRecord, setDocumentRecord] = useState(null);
-  const singular = partner ? "socio" : "representante";
-
-  function change(event) {
-    const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
-  }
-
-  function changePerson(event) {
-    const { name, value } = event.target;
-    setForm((current) => ({
-      ...current,
-      person: { ...current.person, [name]: name === "rfc" || name === "curp" ? value.toUpperCase() : value },
-    }));
-  }
-
-  function reset() {
-    setForm(rdvUrbCreateEmptyCompanyPersonRecord(kind));
-    setEditingId(null);
-    setError("");
-    setShowForm(false);
-    setDocumentRecord(null);
-  }
-
-  function edit(record) {
-    setForm({ ...rdvUrbCreateEmptyCompanyPersonRecord(kind), ...record, person: { ...RDV_URB_EMPTY_PERSON, ...record.person } });
-    setEditingId(record.id);
-    setError("");
-    setShowForm(true);
-    setDocumentRecord(record);
-  }
-
-  async function save() {
-    if (saveLock.current) return;
-    saveLock.current = true;
-    setSaving(true);
-    setError("");
-    try {
-      const payload = { ...form, person: { ...form.person } };
-      for (const key of ["id", "company", "created_at", "updated_at", "is_active", "ownership_percentage"]) delete payload[key];
-      delete payload.person.id;
-      for (const key of ["contribution_amount", "start_date", "end_date"]) {
-        if (key in payload && payload[key] === "") payload[key] = null;
-      }
-      const savedRecord = editingId
-        ? await service.update(companyId, editingId, payload)
-        : await service.create(companyId, payload);
-      await reload();
-      reset();
-      setRecordSaved(true);
-      setDocumentRecord(savedRecord);
-
-    } catch (requestError) {
-      setError(rdvUrbApiError(requestError));
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
-    }
-  }
-
-  const filteredRecords = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("es-MX");
-    if (!query) return records;
-    return records.filter((record) => (
-      rdvUrbGetCompanyPersonName(record.person).toLocaleLowerCase("es-MX").includes(query)
-      || String(record.person.rfc ?? "").toLocaleLowerCase("es-MX").includes(query)
-    ));
-  }, [records, search]);
+  const {
+    role, form, editingId, saving, partner, showForm, search, setSearch,
+    recordSaved, plural, singular, documentRecord, setDocumentRecord, error,
+    filteredRecords, loading, start, change, changePerson, changeDate, reset,
+    edit, save, remove, displayName,
+  } = useRdvUrbCompanyPeople({ kind, companyId, service, onCreated, onDirty, onBusy, readOnly });
 
   const columns = [
     {
       key: "name",
       header: "Nombre/Razón social",
-      render: (record) => rdvUrbGetCompanyPersonName(record.person),
+      render: (record) => displayName(record.person),
     },
     {
       key: "rfc",
       header: "RFC",
       render: (record) => record.person.rfc || "—",
     },
-    ...(!partner ? [{ key: "position", header: "Cargo" }] : []),
+    partner ? { key: "contribution_amount", header: "Aportación",
+      render: record => record.contribution_amount == null ? "—" : "$"+record.contribution_amount }
+      : { key: "position", header: "Cargo" },
     {
       key: "actions",
       header: "Acciones",
-      render: (record) => (
-        <div className="flex gap-2">
+      render: (record) => readOnly ? <Link className="underline" to={`/datos/socios/${record.id}`}>Ver información</Link> : (
+        <div className="flex flex-wrap gap-2">
           <button type="button" disabled={saving} onClick={() => edit(record)} className="rounded-lg border px-3 py-1.5 text-sm">
             Editar
           </button>
@@ -170,34 +80,19 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
     },
   ];
 
-  async function remove(id) {
-    if (saving || role !== "administrador") return;
-    if (!window.confirm(`¿Desea eliminar este ${singular}?`)) return;
-    setSaving(true);
-    try {
-      await service.remove(companyId, id);
-      if (editingId === id || documentRecord?.id === id) reset();
-      await reload();
-    } catch (requestError) {
-      setError(rdvUrbApiError(requestError));
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
-    }
-  }
-
-  useRdvCaptureShortcuts({ scope: `people.${kind}`, busy: saving, onNew: () => { reset(); setShowForm(true); }, onSave: showForm ? () => captureRef.current?.querySelector("form")?.requestSubmit() : undefined, onCancel: showForm ? reset : onCancel });
+  useRdvCaptureShortcuts({ scope: `people.${kind}`, busy: saving || readOnly, onNew: showForm ? undefined : start, onSave: showForm ? () => captureRef.current?.querySelector("form")?.requestSubmit() : undefined, onCancel: showForm && !onCreated ? reset : onCancel });
 
   return (
-    <div ref={captureRef} className="space-y-8">
-      <RdvDataTable
+    <div ref={captureRef} className="space-y-4 p-2">
+      {showForm && error && <p role="alert" className="text-danger">{error}</p>}
+      {!showForm && <RdvDataTable compact
           columns={columns}
           data={filteredRecords}
           caption={partner ? "Socios registrados" : "Representantes legales registrados"}
           loading={loading}
           error={error}
           emptyTitle={search ? `No se encontraron ${plural}` : `No hay ${plural} registrados`}
-          emptyDescription={search ? "Pruebe con otro nombre o RFC." : `Use Agregar ${singular} para capturar el primero.`}
+          emptyDescription={readOnly ? undefined : search ? "Pruebe con otro nombre o RFC." : `Use Agregar ${singular} para capturar el primero.`}
           toolbar={(
             <>
               <RdvInput
@@ -209,30 +104,23 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
                 placeholder="Buscar por nombre o RFC"
                 className="sm:max-w-sm"
               />
-              <button
-                type="button"
-                disabled={saving}
-                onClick={() => {
-                  reset();
-                  setShowForm(true);
-                }}
-                className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-medium text-white"
-              >
-                {`Agregar ${recordSaved ? "otro " : ""}${singular}`}
-              </button>
+              {!readOnly && <button type="button" disabled={saving} onClick={start}
+                className="rounded bg-primary px-2 py-1 font-medium text-white">
+                {`Agregar ${recordSaved ? "otro " : ""}${singular} · Alt+N`}
+              </button>}
             </>
           )}
-        />
+        />}
 
       {showForm && <RdvForm
         title={`${editingId ? "Editar" : "Agregar"} ${singular}`}
         description="Capture los datos personales y los detalles de la relación empresarial."
         onSubmit={save}
-        onCancel={reset}
+        onCancel={onCreated ? onCancel : reset}
         saving={saving}
         submitLabel={partner ? (editingId ? "Guardar socio" : "Agregar socio") : `${editingId ? "Guardar" : "Agregar"} representante`}
       >
-        <div className="grid gap-6 md:grid-cols-2">
+        <div className="rdv-urb-grid" onChangeCapture={()=>onDirty?.(true)}>
           <RdvFormField id={`${kind}-person-type`} label="Tipo de persona" required>
             <RdvSelect id={`${kind}-person-type`} name="person_type" value={form.person.person_type} onChange={changePerson} disabled={saving} required options={[
               { value: "fisica", label: "Persona física" },
@@ -283,7 +171,7 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
               <RdvFormField id="representative-deed" label="Escritura del poder">
                 <RdvInput id="representative-deed" name="power_deed_number" value={form.power_deed_number} onChange={change} disabled={saving} />
               </RdvFormField>
-              <div className="md:col-span-2">
+              <div className="col-span-full">
                 <RdvFormField id="representative-powers" label="Facultades otorgadas">
                   <RdvTextarea id="representative-powers" name="powers_description" value={form.powers_description} onChange={change} disabled={saving} rows={3} />
                 </RdvFormField>
@@ -291,13 +179,11 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
             </>
           )}
 
-          <RdvFormField id={`${kind}-start-date`} label="Fecha de inicio">
-            <RdvInput id={`${kind}-start-date`} name="start_date" type="date" value={form.start_date ?? ""} onChange={change} disabled={saving} />
-          </RdvFormField>
-          <RdvFormField id={`${kind}-end-date`} label="Fecha de término">
-            <RdvInput id={`${kind}-end-date`} name="end_date" type="date" value={form.end_date ?? ""} onChange={change} disabled={saving} />
-          </RdvFormField>
-          <div className="md:col-span-2">
+          {Object.entries({start_date:"Fecha de inicio", end_date:"Fecha de término"}).map(([name,label])=>(
+            <RdvUrbField key={name} id={kind+"-"+name} name={name} label={label} type="date"
+              value={form[name]} disabled={saving} onChange={value=>changeDate(name,value)}/>
+          ))}
+          <div className="col-span-full">
             <RdvFormField id={`${kind}-notes`} label="Notas">
               <RdvTextarea id={`${kind}-notes`} name="notes" value={form.notes} onChange={change} disabled={saving} rows={3} />
             </RdvFormField>
@@ -308,7 +194,7 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
       {documentRecord && (
         <section className="rounded-xl border border-slate-200 p-4" aria-label={`Documentos del ${singular}`}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold">Documentos de {rdvUrbGetCompanyPersonName(documentRecord.person)}</h2>
+            <h2 className="text-lg font-semibold">Documentos de {displayName(documentRecord.person)}</h2>
             <button type="button" onClick={() => setDocumentRecord(null)} className="rounded-lg border px-3 py-1.5 text-sm">Cerrar documentos</button>
           </div>
           <RdvUrbCompanyDocuments key={documentRecord.id} companyId={companyId} representativeId={partner ? null : documentRecord.id} partnerId={partner ? documentRecord.id : null} />
@@ -316,8 +202,8 @@ export default function RdvUrbCompanyPeopleForm({ kind, companyId, service, onCo
       )}
 
       {documentRecord && onSelected && <button type="button" disabled={saving} onClick={() => onSelected(documentRecord)} className="rounded-xl bg-slate-900 px-5 py-2 text-white">Regresar con este socio seleccionado</button>}
-      {onCancel && <button type="button" onClick={onCancel} disabled={saving} className="underline">Volver a la participación</button>}
-      {onComplete && (
+      {!readOnly && !showForm && onCancel && !onCreated && <button type="button" onClick={onCancel} disabled={saving} className="underline">{onSelected ? "Volver a la participación" : "Volver a la ficha"}</button>}
+      {!readOnly && !showForm && onComplete && (
         <div className="flex justify-end border-t border-slate-200 pt-6">
           <button
             type="button"

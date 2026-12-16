@@ -10,7 +10,7 @@ export default function RdvUrbCompanyAddressFields({ value, onChange, disabled }
   }
   return <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-slate-200 p-4">
     <legend className="px-1 font-semibold">Domicilio empresarial</legend>
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    <div className="rdv-urb-grid [--field-width:12rem]">
       <RdvUrbPostalCodeSelector value={value} onChange={onChange} disabled={disabled} />
       <RdvFormField id="address-street" label="Calle" required>
         <RdvInput id="address-street" name="street" value={value.street} onChange={change} disabled={disabled} required />
@@ -24,7 +24,7 @@ export default function RdvUrbCompanyAddressFields({ value, onChange, disabled }
       <RdvFormField id="address-country" label="País" required>
         <RdvInput id="address-country" name="country" value={value.country} onChange={change} disabled={disabled} required />
       </RdvFormField>
-      <div className="md:col-span-2">
+      <div className="col-span-full">
         <RdvFormField id="address-references" label="Referencias">
           <RdvTextarea id="address-references" name="references" value={value.references} onChange={change} disabled={disabled} rows={1} />
         </RdvFormField>

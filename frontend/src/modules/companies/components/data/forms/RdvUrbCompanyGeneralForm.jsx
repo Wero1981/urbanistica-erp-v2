@@ -11,12 +11,17 @@ import RdvInput from "../../../../../shared/components/ui/RdvInput.jsx";
 import RdvSelect from "../../../../../shared/components/ui/RdvSelect.jsx";
 import RdvTextarea from "../../../../../shared/components/ui/RdvTextarea.jsx";
 
-export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, active = true }) {
+export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, onDirty, onBusy, active = true }) {
   const editor = useRdvUrbCompanyGeneralEditor(company, onSaved);
   const { form, change, address, setAddress, loading, loadError, retry, saving, error, success, errors, documents, save } = editor;
   const formRef = useRef(null);
   const { registerShortcut } = useContext(RdvUrbShortcutContext);
   const disabled = saving || loading || Boolean(loadError) || documents.loading || !documents.canWrite;
+
+  useEffect(() => { onBusy?.(saving || documents.busy); }, [saving, documents.busy, onBusy]);
+  useEffect(() => {
+    if (documents.pending.length || documents.removals.length) onDirty?.(true);
+  }, [documents.pending, documents.removals, onDirty]);
 
   const saveDisabled = disabled || Boolean(documents.error);
 
@@ -32,19 +37,19 @@ export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, a
 
   function submit(event) {
     event.preventDefault();
-    if (!saveDisabled) void save();
+    if (!saveDisabled) void save().then(ok => { if (ok) onDirty?.(false); });
   }
 
-  return <form ref={formRef} onSubmit={submit} className="space-y-4" aria-label="Datos generales">
+  return <form onChangeCapture={()=>onDirty?.(true)} ref={formRef} onSubmit={submit} className="space-y-4 p-2" aria-label="Datos generales">
     {loading && <p role="status">Cargando domicilio...</p>}
     {loadError && <p role="alert" className="text-red-700">{loadError} <button type="button" onClick={retry} className="underline">Reintentar</button></p>}
     {error && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {success && <p role="status" className="rounded-lg bg-green-50 p-3 text-sm text-green-700">{success}</p>}
     {errors.address && <p role="alert" className="text-sm text-red-700">{errors.address}</p>}
-    <div className="grid items-start gap-4 lg:grid-cols-2">
+    <div className="rdv-urb-grid [--field-width:30rem]">
       <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-slate-200 p-4">
         <legend className="px-1 font-semibold">Información general y fiscal</legend>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rdv-urb-grid [--field-width:12rem]">
         <RdvFormField id="company-rfc" label="RFC" required error={errors.rfc}>
           <RdvInput id="company-rfc" name="rfc" value={form.rfc} onChange={change} maxLength={13} required disabled={disabled} />
         </RdvFormField>

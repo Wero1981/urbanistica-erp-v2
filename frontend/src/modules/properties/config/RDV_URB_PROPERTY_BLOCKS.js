@@ -1,12 +1,18 @@
-/** Bloques verticales de las fichas patrimoniales; el orden define Alt+1…Alt+4. */
+import { CarFront, FileText, Files, House, MapPin, Wallet } from "lucide-react";
+
+const acquisition = { key: "acquisition", label: "Adquisición", icon: Wallet };
+const documents = { key: "documents", label: "Documentación", icon: Files };
+
 export const RDV_URB_PROPERTY_BLOCKS = [
-  { key: "identity", label: "Inmueble" },
-  { key: "acquisition", label: "Adquisición" },
-  { key: "deed", label: "Escritura" },
-  { key: "payments", label: "Pago" },
+  { key: "identity", label: "Información general", icon: House },
+  { key: "location", label: "Ubicación", icon: MapPin },
+  acquisition,
+  { key: "deed", label: "Escritura", icon: FileText },
+  documents,
 ];
+
 export const RDV_URB_VEHICLE_BLOCKS = [
-  { key: "identity", label: "Vehículo" },
-  { key: "acquisition", label: "Adquisición" },
-  { key: "payments", label: "Pago" },
+  { key: "identity", label: "Información general", icon: CarFront },
+  acquisition,
+  documents,
 ];

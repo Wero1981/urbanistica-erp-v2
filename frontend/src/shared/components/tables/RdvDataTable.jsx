@@ -9,6 +9,7 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 export default function RdvDataTable({
   columns,
+  compact = false,
   data = [],
   rowKey = "id",
   caption = "Registros",
@@ -22,7 +23,7 @@ export default function RdvDataTable({
   tableClassName = "min-w-160",
 }) {
   return (
-    <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-sm" aria-busy={loading}>
+    <div className={compact ? "rdv-urb-list" : "overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"} aria-busy={loading}>
       {toolbar && (
         <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
           {toolbar}
@@ -72,7 +73,7 @@ export default function RdvDataTable({
               {data.map((row) => (
                 <tr key={typeof rowKey === "function" ? rowKey(row) : row[rowKey]} className="transition-colors hover:bg-surface-muted">
                   {columns.map((column) => (
-                    <td key={column.key} className={`px-5 py-4 ${column.className ?? ""}`}>
+                    <td key={column.key} data-label={compact ? column.header : undefined} className={`px-5 py-4 ${column.className ?? ""}`}>
                       {column.render ? column.render(row) : (row[column.key] ?? "—")}
                     </td>
                   ))}

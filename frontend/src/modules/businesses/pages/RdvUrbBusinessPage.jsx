@@ -5,29 +5,17 @@ import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
 import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 import useRdvCaptureShortcuts from "../../../core/navigation/hooks/useRdvCaptureShortcuts.js";
 import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
-import RdvInput from "../../../shared/components/ui/RdvInput.jsx";
-import RdvDataTable from "../../../shared/components/tables/RdvDataTable.jsx";
+import RdvUrbWorkspace from "../../../shared/components/workspace/RdvUrbWorkspace.jsx";
+import RdvUrbEditableTable from "../../../shared/components/workspace/RdvUrbEditableTable.jsx";
+import { rdvUrbMergeSavedRow, rdvUrbToday } from "../utils/rdvUrbSheet.js";
 import useRdvUrbBusinessQuery from "../hooks/useRdvUrbBusinessQuery.js";
 import useRdvUrbBusinessMutation from "../hooks/useRdvUrbBusinessMutation.js";
 import { rdvUrbBusinessService as service } from "../services/rdvUrbBusinessService.js";
 import RdvUrbBusinessForm from "../components/RdvUrbBusinessForm.jsx";
-import RdvUrbBusinessParticipationForm from "../components/RdvUrbBusinessParticipationForm.jsx";
 import RdvUrbBusinessDistributionForm from "../components/RdvUrbBusinessDistributionForm.jsx";
 import RdvUrbBusinessPaymentForm from "../components/RdvUrbBusinessPaymentForm.jsx";
-import useRdvUrbParticipationSummary
-  from "../hooks/useRdvUrbParticipationSummary.js";
-
-import RdvUrbParticipationSummary
-  from "../components/RdvUrbParticipationSummary.jsx";
-import RdvUrbBusinessFinance from "../components/RdvUrbBusinessFinance.jsx";
-
-const RDV_URB_BUSINESS_SECTIONS = [
-  { key: "general", label: "Datos del negocio" },
-  { key: "partners", label: "Socios" },
-  { key: "profits", label: "Utilidades" },
-  { key: "finance", label: "Ingresos y gastos" },
-];
-
+import RdvUrbBusinessResults from "../components/RdvUrbBusinessResults.jsx";
+import RdvUrbBusinessSheet from "../components/RdvUrbBusinessSheet.jsx";
 export default function RdvUrbBusinessPage({ create = false }) {
   const { activeCompany } = useRdvUrbCompany();
   const { role } = useRdvUrbAuth();
@@ -74,61 +62,35 @@ function RdvUrbBusinessList({ companyId, canWrite }) {
     onNew: canWrite ? () => navigate("/negocios/nuevo") : undefined,
   });
 
-  return (
-    <main className="space-y-5">
-      <h1 className="text-2xl font-bold">Negocios</h1>
-      <RdvDataTable
-        caption="Negocios de la empresa"
-        loading={query.loading}
-        error={query.error}
-        emptyTitle="No hay negocios registrados"
-        data={(query.data ?? []).filter((row) =>
-          row.name
-            .toLocaleLowerCase("es-MX")
-            .includes(search.toLocaleLowerCase("es-MX")),
-        )}
-        toolbar={
-          <>
-            <RdvInput
-              type="search"
-              aria-label="Buscar negocio"
-              placeholder="Buscar negocio"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-            {canWrite && (
-              <RdvButton onClick={() => navigate("/negocios/nuevo")}>
-                Nuevo negocio · Alt+N
-              </RdvButton>
-            )}
-          </>
-        }
-        columns={[
-          { key: "name", header: "Nombre" },
-          {
-            key: "business_type_name",
-            header: "Tipo de negocio",
-            render: (row) => row.business_type_name ?? "Sin tipo asignado",
-          },
-          { key: "company_name", header: "Empresa" },
-          {
-            key: "actions",
-            header: "Acciones",
-            render: (row) => (
-              <Link className="underline" to={`/negocios/${row.id}`}>
-                Ver información
-              </Link>
-            ),
-          },
-        ]}
-      />
-      {query.error && <RdvButton onClick={query.reload}>Reintentar</RdvButton>}
-    </main>
-  );
+  const rows=(query.data??[]).filter(row=>
+    row.name.toLocaleLowerCase("es-MX").includes(search.toLocaleLowerCase("es-MX")));
+  return <RdvUrbWorkspace>
+    <header className="flex flex-wrap items-center gap-3 px-3 py-2">
+      <h1 className="text-base font-semibold">Negocios</h1>
+      <input type="search" aria-label="Buscar negocio" placeholder="Buscar negocio"
+        className="w-64 max-w-full" value={search} onChange={e=>setSearch(e.target.value)}/>
+      {canWrite && <button className="ml-auto bg-primary text-white" onClick={()=>navigate("/negocios/nuevo")}>
+        ＋ Nuevo negocio · Alt+N
+      </button>}
+    </header>
+    {query.loading && <p role="status">Cargando negocios…</p>}
+    {query.error && <p role="alert">{query.error} <button onClick={query.reload}>Reintentar</button></p>}
+    <RdvUrbEditableTable label="Negocios de la empresa" headers={["Nombre","Tipo de negocio","Empresa","Acciones"]}>
+      {rows.map(row=><tr key={row.id}>
+        <td>{row.name}</td>
+        <td>{row.business_type_name??"Sin tipo asignado"}</td>
+        <td>{row.company_name}</td>
+        <td><Link className="text-blue-700 underline" to={"/negocios/"+row.id}>Ver información</Link></td>
+      </tr>)}
+      {query.data && !rows.length && <tr><td colSpan={4}>Sin negocios para mostrar</td></tr>}
+    </RdvUrbEditableTable>
+  </RdvUrbWorkspace>;
 }
 
 function RdvUrbBusinessDetail({ company, id, canWrite }) {
-  const navigate = useNavigate();
+  const [date,setDate]=useState(rdvUrbToday);
+
+  const [tab,setTab]=useState("general");
   const [form, setForm] = useState(null);
   const [financeMode, setFinanceMode] = useState(null);
   const [financeFilters, setFinanceFilters] = useState({});
@@ -136,36 +98,32 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
   const download = useRdvUrbBusinessMutation();
   const query = useRdvUrbBusinessQuery(
     useCallback(async () => {
-      const [record, participations, distributions] = await Promise.all([
+      const [record, participations, distributions, totals, periods] = await Promise.all([
         service.get(company.id, id),
         service.participations(company.id, id),
         service.distributions(company.id, id),
+        service.financialSummary(company.id,id),
+        service.periodCloses(company.id,id),
       ]);
-      return { record, participations, distributions };
+      return { record, participations, distributions, totals, periods };
     }, [company.id, id]),
   );
-  const participationSummary = useRdvUrbParticipationSummary(
-    company.id,
-    id,
-  );
-  useRdvCaptureShortcuts({
-    scope: "business.detail",
-    busy: Boolean(form || financeMode),
-    sections: RDV_URB_BUSINESS_SECTIONS,
-    onSection: (key) => {
-      const el = document.getElementById(`business-${key}`);
-      el?.focus();
-      el?.scrollIntoView({ behavior: "smooth", block: "start" });
-    },
-    onNew: canWrite ? () => navigate("/negocios/nuevo") : undefined,
-    onCancel: () => navigate("/negocios"),
-  });
+  function rowSaved(participation) {
+    setMessage("Registro guardado correctamente.");
+    query.refresh(data => {
+      if (!participation) return data;
+      return {
+        ...data,
+        participations: rdvUrbMergeSavedRow(data.participations, participation),
+      };
+    });
+  }
   function saved() {
     setMessage("Registro guardado correctamente.");
     setForm(null);
 
     query.reload();
-    participationSummary.reload();
+    setFinanceMode(null);
   }
   function open(value) {
     setMessage("");
@@ -173,8 +131,8 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
     setForm(value);
   }
   const cancel = () => setForm(null);
-  if (query.loading) return <p role="status">Cargando negocio…</p>;
-  if (query.error)
+  if (!query.data && query.loading) return <p role="status">Cargando negocio…</p>;
+  if (!query.data && query.error)
     return (
       <section role="alert">
         <p>{query.error}</p>
@@ -184,7 +142,7 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
         </Link>
       </section>
     );
-  const { record, participations, distributions } = query.data;
+  const { record, participations, distributions, totals, periods } = query.data;
   if (form && canWrite) {
     const props = {
       companyId: company.id,
@@ -201,10 +159,6 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
           onCancel={cancel}
         />
       );
-    if (form.type === "participation")
-      return (
-        <RdvUrbBusinessParticipationForm {...props} record={form.record} />
-      );
     if (form.type === "distribution")
       return <RdvUrbBusinessDistributionForm {...props} period={financeFilters} />;
     if (form.type === "payment")
@@ -216,275 +170,7 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
         />
       );
   }
-  const rows = distributions.flatMap((distribution) =>
-    distribution.allocations.map((allocation) => ({
-      ...allocation,
-      period: `${distribution.period_start} al ${distribution.period_end}`,
-      periodEnd: distribution.period_end,
-      distributionId: distribution.id,
-      total: distribution.total,
-    })),
-  );
-  const total = (field) => {
-    const cents = rows.reduce(
-      (sum, row) => sum + BigInt(row[field].replace(".", "")),
-      0n,
-    );
-    return `${cents / 100n}.${String(cents % 100n).padStart(2, "0")}`;
-  };
-  return (
-    <main className="space-y-5">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <p className="text-sm text-slate-500">Negocios · Información</p>
-          <h1 className="text-2xl font-bold">{record.name}</h1>
-        </div>
-        <Link className="underline" to="/negocios">
-          Volver al listado
-        </Link>
-      </header>
-      {message && (
-        <p role="status" className="text-green-700">
-          {message}
-        </p>
-      )}
-      {download.error && (
-        <p role="alert" className="text-red-700">
-          {download.error}
-        </p>
-      )}
-      <section
-        id="business-general"
-        tabIndex={-1}
-        className="space-y-3 rounded-2xl border border-border bg-white p-5"
-      >
-        <div className="flex flex-wrap justify-between gap-3">
-          <h2 className="text-lg font-semibold">Datos del negocio · Alt+1</h2>
-          {canWrite && (
-            <RdvButton
-              variant="secondary"
-              onClick={() => open({ type: "general" })}
-            >
-              Editar información
-            </RdvButton>
-          )}
-        </div>
-
-        <p>
-          {record.business_type_name ?? "Sin tipo asignado"}
-          {" · "}
-          {record.company_name}
-        </p>
-
-        <div className="flex flex-wrap gap-3">
-          {record.properties.length ? (
-            record.properties.map((propertyId) => (
-              <Link
-                className="underline"
-                key={propertyId}
-                to={`/propiedades/inmuebles/${propertyId}`}
-              >
-                Ver inmueble #{propertyId}
-              </Link>
-            ))
-          ) : (
-            <p className="text-sm text-slate-500">Sin inmuebles vinculados.</p>
-          )}
-        </div>
-      </section>
-      <section id="business-partners" tabIndex={-1} className="space-y-3">
-        <div className="flex flex-wrap justify-between gap-3">
-          <h2 className="text-lg font-semibold">
-            Socios e historial de participación · Alt+2
-          </h2>
-          {canWrite && (
-            <RdvButton onClick={() => open({ type: "participation" })}>
-              Registrar participación
-            </RdvButton>
-          )}
-        </div>
-        <RdvUrbParticipationSummary
-              summary={participationSummary.data}
-              loading={participationSummary.loading}
-              error={participationSummary.error}
-            />
-
-            {participationSummary.error && (
-              <RdvButton
-                variant="secondary"
-                onClick={participationSummary.reload}
-              >
-                Reintentar consulta
-              </RdvButton>
-            )}
-        <RdvDataTable
-          caption="Historial de participaciones"
-          data={participations}
-          emptyTitle="Sin participaciones"
-          columns={[
-            {
-              key: "partner_name",
-              header: "Socio",
-              render: (row) => (
-                <Link className="underline" to={`/datos/socios/${row.partner}`}>
-                  {row.partner_name}
-                </Link>
-              ),
-            },
-            { key: "percentage", header: "%" },
-            { key: "start_date", header: "Desde" },
-            {
-              key: "end_date",
-              header: "Hasta",
-              render: (row) => row.end_date || "Sin término",
-            },
-            {
-              key: "actions",
-              header: "Acciones",
-              render: (row) => (
-                <div className="flex flex-wrap gap-2">
-                  {row.agreement_name && (
-                    <RdvButton
-                      variant="ghost"
-                      disabled={download.busy}
-                      onClick={() =>
-                        download.run(() =>
-                          service.download(
-                            company.id,
-                            id,
-                            `participations/${row.id}/agreement/`,
-                            row.agreement_name,
-                          ),
-                        )
-                      }
-                    >
-                      Descargar acuerdo
-                    </RdvButton>
-                  )}
-                  {canWrite && (
-                    <RdvButton
-                      variant="secondary"
-                      onClick={() =>
-                        open({ type: "participation", record: row })
-                      }
-                    >
-                      Cerrar vigencia
-                    </RdvButton>
-                  )}
-                </div>
-              ),
-            },
-          ]}
-        />
-      </section>
-      <RdvUrbBusinessFinance
-        companyId={company.id}
-        businessId={id}
-        properties={record.properties}
-        canWrite={canWrite}
-        mode={financeMode}
-        onModeChange={setFinanceMode}
-        filters={financeFilters}
-        onFilter={setFinanceFilters}
-        onDistribute={() => open({ type: "distribution" })}
-      />
-      <section id="business-profits" tabIndex={-1} className="space-y-3">
-        <div className="flex flex-wrap justify-between gap-3">
-          <h2 className="text-lg font-semibold">Utilidades · Alt+3</h2>
-          {canWrite && (
-            <RdvButton onClick={() => open({ type: "distribution" })}>
-              Registrar reparto
-            </RdvButton>
-          )}
-        </div>
-        <p>
-          Repartido: ${total("amount")} · Pagado: ${total("paid")} · Pendiente:
-          ${total("balance")}
-        </p>
-        <RdvDataTable
-          caption="Repartos por socio"
-          data={rows}
-          emptyTitle="Sin repartos registrados"
-          columns={[
-            { key: "period", header: "Periodo" },
-            { key: "total", header: "Total del reparto" },
-            { key: "partner_name", header: "Socio" },
-            { key: "percentage", header: "% aplicado" },
-            { key: "amount", header: "Le corresponde" },
-            { key: "paid", header: "Pagado" },
-            { key: "balance", header: "Saldo" },
-            {
-              key: "actions",
-              header: "Acciones",
-              render: (row) =>
-                canWrite && Number(row.balance) > 0 ? (
-                  <RdvButton
-                    onClick={() =>
-                      open({
-                        type: "payment",
-                        allocation: row,
-                        periodEnd: row.periodEnd,
-                      })
-                    }
-                  >
-                    Registrar pago
-                  </RdvButton>
-                ) : (
-                  "—"
-                ),
-            },
-          ]}
-        />
-        {rows.some((row) => row.payments.length) && (
-          <details className="rounded-xl border border-border bg-white p-4">
-            <summary className="cursor-pointer font-medium">
-              Historial de pagos
-            </summary>
-            <RdvDataTable
-              caption="Pagos registrados"
-              data={rows.flatMap((row) =>
-                row.payments.map((payment) => ({
-                  ...payment,
-                  partner_name: row.partner_name,
-                  period: row.period,
-                })),
-              )}
-              columns={[
-                { key: "partner_name", header: "Socio" },
-                { key: "period", header: "Periodo" },
-                { key: "date", header: "Fecha" },
-                { key: "amount", header: "Importe" },
-                { key: "reference", header: "Referencia" },
-                {
-                  key: "receipt",
-                  header: "Comprobante",
-                  render: (row) =>
-                    row.receipt_name ? (
-                      <RdvButton
-                        variant="ghost"
-                        disabled={download.busy}
-                        onClick={() =>
-                          download.run(() =>
-                            service.download(
-                              company.id,
-                              id,
-                              `payments/${row.id}/receipt/`,
-                              row.receipt_name,
-                            ),
-                          )
-                        }
-                      >
-                        Descargar
-                      </RdvButton>
-                    ) : (
-                      "Sin adjunto"
-                    ),
-                },
-              ]}
-            />
-          </details>
-        )}
-      </section>
-    </main>
-  );
+  return <RdvUrbBusinessSheet syncing={query.loading} syncError={query.error} retry={()=>query.refresh()} {...{company,id,record,participations,distributions,periods,totals,canWrite,tab,setTab,open,rowSaved,download,message,financeMode,date,setDate}}>
+    <RdvUrbBusinessResults {...{company,id,canWrite,distributions,financeMode,setFinanceMode,financeFilters,setFinanceFilters,open,saved,download}}/>
+  </RdvUrbBusinessSheet>;
 }

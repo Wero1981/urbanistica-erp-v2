@@ -1,0 +1,59 @@
+.rdv-urb-movements { container-type: inline-size; }
+.rdv-urb-movements table { table-layout: fixed; }
+.rdv-urb-movements th:first-child { width: 8.75rem; }
+.rdv-urb-movements th:nth-child(4) { width: 8.5rem; }
+.rdv-urb-movements th:nth-child(5) { width: 5rem; }
+.rdv-urb-movements th:last-child { width: 6rem; }
+.rdv-urb-movements td { white-space: normal; overflow-wrap: anywhere; }
+.rdv-urb-movements td > input { width: 100%; min-width: 0; }
+@container (max-width: 43rem) {
+  .rdv-urb-movements thead { display: none; }
+  .rdv-urb-movements tbody, .rdv-urb-movements table { display: block; }
+  .rdv-urb-movements tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    border-bottom: 2px solid var(--color-border-strong);
+  }
+  .rdv-urb-movements tr td {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    height: auto;
+    min-height: 32px;
+    padding-block: 2px;
+  }
+  .rdv-urb-movements td[colspan] { grid-column: 1 / -1; }
+  .rdv-urb-movements td[data-label]::before {
+    content: attr(data-label);
+    font-size: 10px;
+    color: var(--color-text-muted);
+  }
+  .rdv-urb-movements td:last-child:not([colspan]) { flex-direction: row; position: static; }
+}
+.rdv-urb-participations { container-type: inline-size; }
+@container (max-width: 60rem) {
+  .rdv-urb-participations :is(table, tbody) { display: block; }
+  .rdv-urb-participations thead { display: none; }
+  .rdv-urb-participations tr {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    border-bottom: 2px solid var(--color-border-strong);
+  }
+  .rdv-urb-participations tr td {
+    display: flex;
+    align-items: center;
+    border: none;
+    white-space: normal;
+    height: auto;
+    min-height: 32px;
+    position: static;
+    overflow-wrap: anywhere;
+  }
+  .rdv-urb-participations td:first-child { flex: 1 1 14rem; }
+  .rdv-urb-participations td:nth-child(3)::before { content: "Desde "; }
+  .rdv-urb-participations td:nth-child(4)::before { content: "Hasta "; }
+  .rdv-urb-participations td:last-child { margin-left: auto; }
+}
+.rdv-urb-movements td > span:has(input[type=date]) { max-width: 100%; }
+.rdv-urb-movements input[placeholder="DD/MM/AAAA"] { min-width: 0; max-width: 100%; }

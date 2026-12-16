@@ -1,0 +1,15 @@
+.rdv-urb-accounts { container-type: inline-size; }
+.rdv-urb-accounts table { table-layout: fixed; white-space: normal; overflow-wrap: anywhere; }
+.rdv-urb-accounts th:nth-last-child(-n+3) { width: 6rem; }
+@container (max-width: 44rem) {
+  .rdv-urb-accounts :is(table,tbody) { display: block; }
+  .rdv-urb-accounts thead { display: none; }
+  .rdv-urb-accounts tr:not([hidden]) {
+    display: grid;
+    grid-template-columns: repeat(auto-fit,minmax(min(100%,12rem),1fr));
+    border-bottom: 2px solid var(--color-border);
+  }
+  .rdv-urb-accounts tr td { height: auto; position: static; }
+  .rdv-urb-accounts td[data-label]::before { content: attr(data-label); display: block; color: var(--color-text-muted); }
+  .rdv-urb-accounts td[colspan] { grid-column: 1 / -1; }
+}
