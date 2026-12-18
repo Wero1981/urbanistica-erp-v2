@@ -15,6 +15,11 @@ from .models import (
 
 from .models.bank_account import validate_card_number
 
+from apps.businesses.services.financial_category import (
+    initialize_financial_categories,
+)
+
+
 class CompanySerializer(serializers.ModelSerializer):
     class Meta:
         model = Company
@@ -42,8 +47,20 @@ class CompanySerializer(serializers.ModelSerializer):
 
     def validate_is_active(self, value):
         if not value and role_code(self.context["request"].user) != Role.ADMINISTRADOR:
-            raise serializers.ValidationError("Solo el administrador puede dar de baja empresas.")
+            raise serializers.ValidationError(
+                "Solo el administrador puede dar de baja empresas."
+            )
         return value
+
+    @transaction.atomic
+    def create(self, validated_data):
+        """Crea la empresa con sus categorías financieras iniciales."""
+
+        company = super().create(validated_data)
+
+        initialize_financial_categories(company)
+
+        return company
 
 
 class CompanyAddressSerializer(serializers.ModelSerializer):
@@ -56,10 +73,22 @@ class CompanyAddressSerializer(serializers.ModelSerializer):
     class Meta:
         model = CompanyAddress
         fields = (
-            "id", "company", "address_type", "street", "exterior_number",
-            "interior_number", "neighborhood", "postal_code", "municipality",
-            "state", "country", "references", "is_primary", "is_active",
-            "created_at", "updated_at",
+            "id",
+            "company",
+            "address_type",
+            "street",
+            "exterior_number",
+            "interior_number",
+            "neighborhood",
+            "postal_code",
+            "municipality",
+            "state",
+            "country",
+            "references",
+            "is_primary",
+            "is_active",
+            "created_at",
+            "updated_at",
         )
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
 
@@ -70,21 +99,46 @@ class PersonSerializer(serializers.ModelSerializer):
     class Meta:
         model = Person
         fields = (
-            "id", "person_type", "first_name", "last_name", "business_name",
-            "rfc", "curp", "email", "phone", "nationality", "notes",
+            "id",
+            "person_type",
+            "first_name",
+            "last_name",
+            "business_name",
+            "rfc",
+            "curp",
+            "email",
+            "phone",
+            "nationality",
+            "notes",
         )
         read_only_fields = ("id",)
 
     def validate(self, attrs):
-        person_type = attrs.get("person_type", getattr(self.instance, "person_type", "fisica"))
+        person_type = attrs.get(
+            "person_type", getattr(self.instance, "person_type", "fisica")
+        )
         first_name = attrs.get("first_name", getattr(self.instance, "first_name", ""))
         last_name = attrs.get("last_name", getattr(self.instance, "last_name", ""))
-        business_name = attrs.get("business_name", getattr(self.instance, "business_name", ""))
+        business_name = attrs.get(
+            "business_name", getattr(self.instance, "business_name", "")
+        )
         validates_identity = self.instance is not None or not self.root.partial
-        if validates_identity and person_type == Person.PersonType.MORAL and not business_name.strip():
-            raise serializers.ValidationError({"business_name": "La razón social es obligatoria."})
-        if validates_identity and person_type == Person.PersonType.FISICA and not (first_name.strip() and last_name.strip()):
-            raise serializers.ValidationError({"first_name": "El nombre y apellidos son obligatorios."})
+        if (
+            validates_identity
+            and person_type == Person.PersonType.MORAL
+            and not business_name.strip()
+        ):
+            raise serializers.ValidationError(
+                {"business_name": "La razón social es obligatoria."}
+            )
+        if (
+            validates_identity
+            and person_type == Person.PersonType.FISICA
+            and not (first_name.strip() and last_name.strip())
+        ):
+            raise serializers.ValidationError(
+                {"first_name": "El nombre y apellidos son obligatorios."}
+            )
         return attrs
 
 
@@ -100,10 +154,14 @@ class PersonRelationSerializer(serializers.ModelSerializer):
         start = attrs.get("start_date", getattr(self.instance, "start_date", None))
         end = attrs.get("end_date", getattr(self.instance, "end_date", None))
         if start and end and end < start:
-            raise serializers.ValidationError({"end_date": "La fecha de término no puede ser anterior al inicio."})
+            raise serializers.ValidationError(
+                {"end_date": "La fecha de término no puede ser anterior al inicio."}
+            )
         contribution = attrs.get("contribution_amount")
         if contribution is not None and contribution < 0:
-            raise serializers.ValidationError({"contribution_amount": "La aportación no puede ser negativa."})
+            raise serializers.ValidationError(
+                {"contribution_amount": "La aportación no puede ser negativa."}
+            )
         return attrs
 
     @transaction.atomic
@@ -117,8 +175,12 @@ class PersonRelationSerializer(serializers.ModelSerializer):
         person_data = validated_data.pop("person", None)
         if person_data is not None:
             # Una persona histórica puede estar compartida entre varias empresas.
-            shared = any(model.objects.filter(person=instance.person).exclude(company=instance.company).exists()
-                         for model in (CompanyPartner, CompanyRepresentative))
+            shared = any(
+                model.objects.filter(person=instance.person)
+                .exclude(company=instance.company)
+                .exists()
+                for model in (CompanyPartner, CompanyRepresentative)
+            )
             if shared:
                 original_id = instance.person_id
                 person = instance.person
@@ -126,7 +188,9 @@ class PersonRelationSerializer(serializers.ModelSerializer):
                 person.save()
                 # Conservar ambos roles juntos al aislar una persona histórica.
                 for model in (CompanyPartner, CompanyRepresentative):
-                    model.objects.filter(company=instance.company, person_id=original_id, is_active=True).update(person=person)
+                    model.objects.filter(
+                        company=instance.company, person_id=original_id, is_active=True
+                    ).update(person=person)
                 instance.person = person
             serializer = PersonSerializer(
                 instance.person,
@@ -144,9 +208,17 @@ class CompanyPartnerSerializer(PersonRelationSerializer):
     class Meta:
         model = CompanyPartner
         fields = (
-            "id", "company", "person", "ownership_percentage",
-            "contribution_amount", "start_date", "end_date", "notes",
-            "is_active", "created_at", "updated_at",
+            "id",
+            "company",
+            "person",
+            "ownership_percentage",
+            "contribution_amount",
+            "start_date",
+            "end_date",
+            "notes",
+            "is_active",
+            "created_at",
+            "updated_at",
         )
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
 
@@ -155,15 +227,21 @@ class CompanyRepresentativeSerializer(PersonRelationSerializer):
     """Admite una persona nueva o la identidad de un socio activo de la empresa."""
 
     person = PersonSerializer(required=False)
-    person_id = serializers.IntegerField(write_only=True, required=False, min_value=1, max_value=2**63 - 1)
+    person_id = serializers.IntegerField(
+        write_only=True, required=False, min_value=1, max_value=2**63 - 1
+    )
 
     def validate(self, attrs):
         attrs = super().validate(attrs)
         if self.instance is not None:
             if "person_id" in attrs:
-                raise serializers.ValidationError({"person_id": "No se puede sustituir la persona asignada."})
+                raise serializers.ValidationError(
+                    {"person_id": "No se puede sustituir la persona asignada."}
+                )
         elif ("person" in attrs) == ("person_id" in attrs):
-            raise serializers.ValidationError({"person": "Indique una persona nueva o el identificador de un socio."})
+            raise serializers.ValidationError(
+                {"person": "Indique una persona nueva o el identificador de un socio."}
+            )
         return attrs
 
     @transaction.atomic
@@ -172,21 +250,46 @@ class CompanyRepresentativeSerializer(PersonRelationSerializer):
         if person_id is None:
             return super().create(validated_data)
         company = validated_data["company"]
-        partner = CompanyPartner.objects.select_for_update().filter(
-            company=company, person_id=person_id, is_active=True, person__is_active=True,
-        ).first()
+        partner = (
+            CompanyPartner.objects.select_for_update()
+            .filter(
+                company=company,
+                person_id=person_id,
+                is_active=True,
+                person__is_active=True,
+            )
+            .first()
+        )
         if partner is None:
-            raise serializers.ValidationError({"person_id": "Seleccione un socio activo de esta empresa."})
-        if CompanyRepresentative.objects.filter(company=company, person_id=person_id, is_active=True).exists():
-            raise serializers.ValidationError({"person_id": "El socio ya es representante legal."})
-        return CompanyRepresentative.objects.create(person_id=person_id, **validated_data)
+            raise serializers.ValidationError(
+                {"person_id": "Seleccione un socio activo de esta empresa."}
+            )
+        if CompanyRepresentative.objects.filter(
+            company=company, person_id=person_id, is_active=True
+        ).exists():
+            raise serializers.ValidationError(
+                {"person_id": "El socio ya es representante legal."}
+            )
+        return CompanyRepresentative.objects.create(
+            person_id=person_id, **validated_data
+        )
 
     class Meta:
         model = CompanyRepresentative
         fields = (
-            "id", "company", "person", "person_id", "position", "powers_description",
-            "power_deed_number", "start_date", "end_date", "notes",
-            "is_active", "created_at", "updated_at",
+            "id",
+            "company",
+            "person",
+            "person_id",
+            "position",
+            "powers_description",
+            "power_deed_number",
+            "start_date",
+            "end_date",
+            "notes",
+            "is_active",
+            "created_at",
+            "updated_at",
         )
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
 
@@ -276,15 +379,15 @@ class CompanyBankAccountSerializer(serializers.ModelSerializer):
 
         # Verificar que la empresa se encuentre activa.
         if company is None or not company.is_active:
-            raise serializers.ValidationError({
-                "company": "La empresa debe encontrarse activa."
-            })
+            raise serializers.ValidationError(
+                {"company": "La empresa debe encontrarse activa."}
+            )
 
         # Impedir que una cuenta sea transferida a otra empresa.
         if instance is not None and company.pk != instance.company_id:
-            raise serializers.ValidationError({
-                "company": "No se puede cambiar la empresa de una cuenta bancaria."
-            })
+            raise serializers.ValidationError(
+                {"company": "No se puede cambiar la empresa de una cuenta bancaria."}
+            )
 
         # Buscar cuentas bancarias duplicadas.
         queryset = CompanyBankAccount.objects.filter(
@@ -298,12 +401,13 @@ class CompanyBankAccountSerializer(serializers.ModelSerializer):
             queryset = queryset.exclude(pk=instance.pk)
 
         if queryset.exists():
-            raise serializers.ValidationError({
-                "account_number": (
-                    "Esta cuenta bancaria ya se encuentra registrada "
-                    "en la empresa."
-                )
-            })
+            raise serializers.ValidationError(
+                {
+                    "account_number": (
+                        "Esta cuenta bancaria ya se encuentra registrada en la empresa."
+                    )
+                }
+            )
 
         # Extraer el número completo de tarjeta sin persistirlo.
         card_number = attrs.pop("card_number", None)
@@ -322,30 +426,65 @@ class CompanyDocumentSerializer(serializers.ModelSerializer):
 
     def get_filename(self, instance):
         from pathlib import Path
+
         return Path(instance.file.name).name
 
     class Meta:
         model = CompanyDocument
-        fields = ("id", "company", "representative", "partner", "document_type", "title", "file", "filename",
-                  "description", "valid_from", "valid_until", "uploaded_at")
+        fields = (
+            "id",
+            "company",
+            "representative",
+            "partner",
+            "document_type",
+            "title",
+            "file",
+            "filename",
+            "description",
+            "valid_from",
+            "valid_until",
+            "uploaded_at",
+        )
         read_only_fields = ("id", "valid_from", "valid_until", "uploaded_at")
 
     def validate(self, attrs):
         from .services.documents import validate_document
         from apps.companies.services.company_context import get_active_company
+
         company = get_active_company(self.context["request"])
         if attrs["company"].pk != company.pk:
-            raise serializers.ValidationError({"company": "La empresa no coincide con la activa."})
+            raise serializers.ValidationError(
+                {"company": "La empresa no coincide con la activa."}
+            )
         representative = attrs.get("representative")
-        if representative and (representative.company_id != company.pk or not representative.is_active):
-            raise serializers.ValidationError({"representative": "El representante no pertenece a la empresa activa."})
+        if representative and (
+            representative.company_id != company.pk or not representative.is_active
+        ):
+            raise serializers.ValidationError(
+                {"representative": "El representante no pertenece a la empresa activa."}
+            )
         partner = attrs.get("partner")
         if partner and (partner.company_id != company.pk or not partner.is_active):
-            raise serializers.ValidationError({"partner": "El socio no pertenece a la empresa activa."})
+            raise serializers.ValidationError(
+                {"partner": "El socio no pertenece a la empresa activa."}
+            )
         if partner and representative:
-            raise serializers.ValidationError("El documento debe pertenecer a un socio o a un representante.")
-        forbidden = {"password", "key", "private_key", "passphrase"} & self.initial_data.keys()
+            raise serializers.ValidationError(
+                "El documento debe pertenecer a un socio o a un representante."
+            )
+        forbidden = {
+            "password",
+            "key",
+            "private_key",
+            "passphrase",
+        } & self.initial_data.keys()
         if forbidden:
-            raise serializers.ValidationError("No se aceptan claves privadas ni contraseñas.")
-        attrs.update(validate_document(attrs["file"], attrs["document_type"] in ("fiel", "sello")))
+            raise serializers.ValidationError(
+                "No se aceptan claves privadas ni contraseñas."
+            )
+        attrs.update(
+            validate_document(
+                attrs["file"], attrs["document_type"] in ("fiel", "sello")
+            )
+        )
         return attrs

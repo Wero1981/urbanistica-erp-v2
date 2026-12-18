@@ -9,7 +9,7 @@ import RdvUrbDateInput from "../../../shared/components/workspace/RdvUrbDateInpu
 import RdvUrbCurrencyInput from "../../../shared/components/workspace/RdvUrbCurrencyInput.jsx";
 import RdvUrbMovementDetails, { RdvUrbMovementToggle } from "./RdvUrbMovementDetails.jsx";
 import RdvUrbIconButton from "../../../shared/components/workspace/RdvUrbIconButton.jsx";
-import { Pencil, Ban } from "lucide-react";
+import { Pencil, Ban, Lock } from "lucide-react";
 
 function rdvUrbCorrection(row){
   const {date,category,description,amount,reference,payment_method,property,recurring}=row;
@@ -190,12 +190,43 @@ export default function RdvUrbMovements({
               <td data-label="Importe" className="text-right">{rdvUrbMoney(row.amount)}</td>
               <td><RdvUrbMovementToggle row={row} expanded={expanded===row.id}
                 onToggle={()=>setExpanded(expanded===row.id?null:row.id)}/></td>
-              <td>{protection(row.date) || (canWrite && <>
-                <RdvUrbIconButton label={row.status==="posted"?"Editar mediante corrección":"Editar como corrección nueva"}
-                  icon={Pencil} disabled={locked} onClick={()=>correct(row)}/>
-                {row.status==="posted" && <RdvUrbIconButton label="Cancelar movimiento" icon={Ban}
-                  disabled={locked} onClick={()=>cancelMovement(row)}/>}
-              </>)}</td>
+              <td data-label="Acciones">
+                <div className="flex items-center justify-center gap-1 whitespace-nowrap">
+                  {protection(row.date) ? (
+                    <span
+                      className="inline-flex items-center justify-center text-slate-400"
+                      title={protection(row.date)}
+                      aria-label={protection(row.date)}
+                    >
+                      <Lock size={16} />
+                    </span>
+                  ) : (
+                    canWrite && (
+                      <>
+                        <RdvUrbIconButton
+                          label={
+                            row.status === "posted"
+                              ? "Editar movimiento"
+                              : "Registrar corrección"
+                          }
+                          icon={Pencil}
+                          disabled={locked}
+                          onClick={() => correct(row)}
+                        />
+
+                        {row.status === "posted" && (
+                          <RdvUrbIconButton
+                            label="Cancelar movimiento"
+                            icon={Ban}
+                            disabled={locked}
+                            onClick={() => cancelMovement(row)}
+                          />
+                        )}
+                      </>
+                    )
+                  )}
+                </div>
+              </td>
             </tr>
             {expanded===row.id && <RdvUrbMovementDetails row={row} busy={download.busy}
               onDownload={()=>download.run(()=>service.download(companyId,id,"movements/"+row.id+"/receipt/",row.receipt_name))}/>}
