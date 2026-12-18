@@ -1,14 +1,15 @@
-import { UserPlus } from "lucide-react";
-import RdvUrbPartnerPanel from "./RdvUrbPartnerPanel.jsx";
+import { UserPlus, Pencil } from "lucide-react";
 import { useCallback, useState, useRef, useLayoutEffect } from "react";
 import { Link } from "react-router-dom";
-import { rdvUrbCompanyPartnerService } from "../../companies/index.js";
+import { RdvUrbCompanyPeopleForm, rdvUrbCompanyPartnerService } from "../../companies/index.js";
 import { rdvUrbBusinessService as service } from "../services/rdvUrbBusinessService.js";
 import { rdvUrbDisplayDate,rdvUrbStatus } from "../utils/rdvUrbSheet.js";
 import useRdvUrbBusinessQuery from "../hooks/useRdvUrbBusinessQuery.js";
 import RdvUrbParticipationSummary from "./RdvUrbParticipationSummary.jsx";
 import RdvUrbAttachment from "../../../shared/components/workspace/RdvUrbAttachment.jsx";
 import RdvUrbEditableTable from "../../../shared/components/workspace/RdvUrbEditableTable.jsx";
+import RdvUrbIconButton from "../../../shared/components/workspace/RdvUrbIconButton.jsx";
+import RdvUrbButton from "../../../shared/components/workspace/RdvUrbButton.jsx";
 import RdvUrbEditableRow from "../../../shared/components/workspace/RdvUrbEditableRow.jsx";
 import RdvUrbCombobox from "../../../shared/components/workspace/RdvUrbCombobox.jsx";
 import RdvUrbDateInput from "../../../shared/components/workspace/RdvUrbDateInput.jsx";
@@ -66,9 +67,12 @@ export default function RdvUrbParticipations({
             <td>{!closing && <RdvUrbAttachment compact file={draft.agreement} onChange={change("agreement")} label="Acuerdo"/>}</td>
           </RdvUrbEditableRow>;
   return <>
-    {selecting && <RdvUrbPartnerPanel companyId={companyId} onCancel={()=>setSelecting(false)} onCreated={selectCreated}/>}
+    {selecting && <RdvUrbCompanyPeopleForm kind="partner" companyId={companyId} onCancel={()=>setSelecting(false)} onCreated={selectCreated}/>}
     <div className="flex flex-wrap items-center gap-3 px-3 py-2">
       <h2 className="font-semibold">Participaciones</h2>
+      {canWrite && <RdvUrbButton disabled={Boolean(draft) || mutation.busy} onClick={()=>create("partners")}>
+        ＋ Nueva participación · Alt+N / Alt+P
+      </RdvUrbButton>}
       <label>Fecha de consulta <RdvUrbDateInput label="Fecha de consulta" value={date} onChange={setDate} required/></label>
       {date?<RdvUrbParticipationSummary key={revision} {...{companyId,id,date}}/>:<span>Indique una fecha válida</span>}
     </div>
@@ -92,11 +96,10 @@ export default function RdvUrbParticipations({
               <td className={status==="Vigente"?"text-emerald-700":status==="Futura"?"text-blue-700":"text-slate-500"}>{status}</td>
               <td>{row.agreement_name && <button type="button" disabled={download.busy} onClick={()=>download.run(()=>
                 service.download(companyId,id,"participations/"+row.id+"/agreement/",row.agreement_name))}>Descargar</button>}</td>
-              <td>{canWrite && <button type="button" disabled={!!draft} onClick={()=>edit(row)}>{row.end_date?"Editar término":"Cerrar vigencia"}</button>}</td>
+              <td>{canWrite && <RdvUrbIconButton icon={Pencil} label="Editar fecha de término" disabled={!!draft} onClick={()=>edit(row)}/>}</td>
             </tr>;
           })}
           {!rows.length && !draft && <tr><td colSpan={7}>Sin participaciones</td></tr>}
-          {!draft && canWrite && <tr><td colSpan={7}><button type="button" onClick={()=>create("partners")}>＋ Nueva participación · Alt+P</button></td></tr>}
         </RdvUrbEditableTable>
       </fieldset>
     </form>

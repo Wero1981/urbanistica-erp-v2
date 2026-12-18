@@ -1,145 +1,98 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
-import { rdvUrbApiError } from "../../../core/http/rdvUrbApiClient.js";
+import { useRef, useState } from "react";
 import useRdvUrbCompanyRecords from "./useRdvUrbCompanyRecords.js";
+import { rdvUrbCompanyRelationService, rdvUrbCompanyDataService, rdvUrbCompanyDocumentService } from "../services/rdvUrbCompanyDataService.js";
+import { rdvUrbCommitCompanyDocuments } from "../utils/rdvUrbCommitCompanyDocuments.js";
 
-const RDV_URB_EMPTY_PERSON = {
-  person_type: "fisica", first_name: "", last_name: "", business_name: "",
-  rfc: "", curp: "", email: "", phone: "", nationality: "Mexicana", notes: "",
-};
+export default function useRdvUrbCompanyPeople(companyId) {
+  const partners = useRdvUrbCompanyRecords(companyId, rdvUrbCompanyDataService.partners);
+  const representatives = useRdvUrbCompanyRecords(companyId, rdvUrbCompanyDataService.representatives);
+  const sequence = useRef(0);
+  const pending = [
+    ...partners.records.filter(row => row.pending).map(row => ({ ...row, kind: "partner" })),
+    ...representatives.records.filter(row => row.pending).map(row => ({ ...row, kind: "representative" })),
+  ];
+  const [modal, setModal] = useState(null);
+  const [selected, setSelected] = useState(null);
 
-/** Devuelve el estado inicial según el tipo de relación. */
-function rdvUrbCreateEmptyCompanyPersonRecord(kind) {
-  return kind === "partner"
-    ? { person: RDV_URB_EMPTY_PERSON, contribution_amount: "", start_date: "", end_date: "", notes: "" }
-    : { person: RDV_URB_EMPTY_PERSON, position: "Representante legal", powers_description: "", power_deed_number: "", start_date: "", end_date: "", notes: "" };
-}
-
-/** Obtiene el nombre visible de una persona física o moral. */
-function rdvUrbGetCompanyPersonName(person) {
-  return person.person_type === "moral"
-    ? person.business_name
-    : `${person.first_name} ${person.last_name}`.trim();
-}
-
-export default function useRdvUrbCompanyPeople({
-  kind, companyId, service, onCreated, onDirty, onBusy, readOnly,
-}) {
-  const saveLock = useRef(false);
-  const { role } = useRdvUrbAuth();
-  const { records, loading, error, setError, reload } = useRdvUrbCompanyRecords(onCreated ? null : companyId, service);
-  const [form, setForm] = useState(() => rdvUrbCreateEmptyCompanyPersonRecord(kind));
-  const [editingId, setEditingId] = useState(null);
-  const [saving, setSaving] = useState(false);
-  const partner = kind === "partner";
-  const [showForm, setShowForm] = useState(Boolean(onCreated));
-  const [search, setSearch] = useState("");
-  const [recordSaved, setRecordSaved] = useState(false);
-  const plural = partner ? "socios" : "representantes legales";
-  const [documentRecord, setDocumentRecord] = useState(null);
-  const singular = partner ? "socio" : "representante";
-
-  useEffect(() => { onBusy?.(saving); }, [saving, onBusy]);
-  function start() {
-    reset();
-    setShowForm(true);
+  function collection(kind) {
+    return kind === "partner" ? partners : representatives;
   }
 
-  function change(event) {
-    const { name, value } = event.target;
-    setForm((current) => ({ ...current, [name]: value }));
+  function replace(kind, id, next) {
+    collection(kind).setRecords(rows => {
+      const others = rows.filter(row => row.id !== id);
+      return next ? [next, ...others] : others;
+    });
+    if (kind === "representative") setSelected(next?.id ?? null);
   }
 
-  function changePerson(event) {
-    const { name, value } = event.target;
-    setForm((current) => ({
-      ...current,
-      person: { ...current.person, [name]: name === "rfc" || name === "curp" ? value.toUpperCase() : value },
+  function syncPerson(kind, previous, record) {
+    const other = kind === "partner" ? representatives : partners;
+    other.setRecords(rows => rows.map(row => {
+      const linked = previous?.person?.id != null && row.person?.id === previous.person.id;
+      const fromDraft = kind === "partner" && row.sourcePartner === previous?.id && previous?.id != null;
+      if (!linked && !fromDraft) return row;
+      const next = { ...row, person: record.person };
+      if (fromDraft) next.sourcePartner = record.id;
+      if (row.persisted) next.persisted = { ...row.persisted, person: record.person };
+      return next;
     }));
   }
 
-  function reset() {
-    onDirty?.(false);
-    setForm(rdvUrbCreateEmptyCompanyPersonRecord(kind));
-    setEditingId(null);
-    setError("");
-    setShowForm(false);
-    setDocumentRecord(null);
+  function accept(record) {
+    const id = record.id ?? `draft-${++sequence.current}`;
+    const next = { ...record, id };
+    replace(modal.kind, id, next);
+    if (modal.record) syncPerson(modal.kind, modal.record, next);
+    setModal(null);
   }
 
-  function edit(record) {
-    setForm({ ...rdvUrbCreateEmptyCompanyPersonRecord(kind), ...record, person: { ...RDV_URB_EMPTY_PERSON, ...record.person } });
-    setEditingId(record.id);
-    setError("");
-    setShowForm(true);
-    setDocumentRecord(record);
-  }
-
-  async function save() {
-    if (readOnly || saveLock.current) return;
-    saveLock.current = true;
-    setSaving(true);
-    setError("");
-    try {
-      const payload = { ...form, person: { ...form.person } };
-      for (const key of ["id", "company", "created_at", "updated_at", "is_active", "ownership_percentage"]) delete payload[key];
-      delete payload.person.id;
-      for (const key of ["contribution_amount", "start_date", "end_date"]) {
-        if (key in payload && payload[key] === "") payload[key] = null;
-      }
-      const savedRecord = editingId
-        ? await service.update(companyId, editingId, payload)
-        : await service.create(companyId, payload);
-      if (onCreated && !editingId) {
-        onCreated(savedRecord);
-        return;
-      }
-      await reload();
-      reset();
-      setRecordSaved(true);
-      setDocumentRecord(savedRecord);
-
-    } catch (requestError) {
-      setError(rdvUrbApiError(requestError));
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
+  function remove(kind, row) {
+    if (kind === "partner" && representatives.records.some(item => item.sourcePartner === row.id)) {
+      window.alert("Retire primero la asignación pendiente de representante legal.");
+      return;
     }
+    if (!window.confirm("¿Retirar esta asignación? La persona registrada se conservará.")) return;
+    replace(kind, row.id, row.draft ? null : { id: row.id, person: row.person, pending: true, removed: true });
   }
 
-  const filteredRecords = useMemo(() => {
-    const query = search.trim().toLocaleLowerCase("es-MX");
-    if (!query) return records;
-    return records.filter((record) => (
-      rdvUrbGetCompanyPersonName(record.person).toLocaleLowerCase("es-MX").includes(query)
-      || String(record.person.rfc ?? "").toLocaleLowerCase("es-MX").includes(query)
-    ));
-  }, [records, search]);
-
-  async function remove(id) {
-    if (saving || role !== "administrador") return;
-    if (!window.confirm(`¿Desea eliminar este ${singular}?`)) return;
-    setSaving(true);
-    try {
-      await service.remove(companyId, id);
-      if (editingId === id || documentRecord?.id === id) reset();
-      await reload();
-    } catch (requestError) {
-      setError(rdvUrbApiError(requestError));
-    } finally {
-      saveLock.current = false;
-      setSaving(false);
+  // Cada respuesta confirmada sustituye al borrador antes de intentar el siguiente archivo.
+  async function commit() {
+    // Los socios nuevos se confirman antes de sus representaciones.
+    const identities = new Map(partners.records.map(row => [row.id, row.person?.id]));
+    for (const item of pending) {
+      const { kind, id, removed, draft, fields, person, files = [] } = item;
+      const service = rdvUrbCompanyRelationService(kind);
+      if (removed) {
+        await service.remove(companyId, id);
+        replace(kind, id, null);
+        continue;
+      }
+      const identity = item.sourcePartner != null ? { person_id: identities.get(item.sourcePartner) } : { person };
+      const record = draft ? await service.create(companyId, { ...fields, ...identity })
+        : fields ? await service.update(companyId, id, fields) : item;
+      if (draft && kind === "partner") {
+        identities.set(id, record.person.id);
+        syncPerson(kind, item, record);
+      }
+      let remaining = files;
+      function checkpoint(previousId) {
+        replace(kind, previousId, { ...record, fields: null, files: remaining, pending: remaining.length > 0 });
+      }
+      checkpoint(id);
+      await rdvUrbCommitCompanyDocuments({
+        companyId, service: rdvUrbCompanyDocumentService, removals: [],
+        pending: files.map(file => ({ ...file, [kind]: record.id })),
+        onCreated(file) {
+          remaining = remaining.filter(other => other.document_type !== file.document_type);
+          checkpoint(record.id);
+        },
+      });
     }
-  }
-
-  function changeDate(name, value) {
-    setForm(current => ({ ...current, [name]: value }));
   }
 
   return {
-    role, form, editingId, saving, partner, showForm, search, setSearch,
-    recordSaved, plural, singular, documentRecord, setDocumentRecord, error,
-    filteredRecords, loading, start, change, changePerson, changeDate, reset,
-    edit, save, remove, displayName: rdvUrbGetCompanyPersonName,
+    partners, representatives, selected, setSelected, modal, setModal,
+    accept, remove, commit, dirty: pending.length > 0,
   };
 }

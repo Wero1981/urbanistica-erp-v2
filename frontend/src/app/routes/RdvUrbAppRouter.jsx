@@ -338,7 +338,7 @@ export default function RdvUrbAppRouter() {
             />
 
             <Route path="/datos/socios/:id" element={<RdvUrbPartnerPage><RdvUrbRelatedBusinesses partner /></RdvUrbPartnerPage>} />
-            <Route path="/negocios/nuevo" element={<RdvUrbBusinessPage create />} />
+            <Route path="/negocios/nuevo" element={<Navigate to="/negocios" replace state={{ newBusiness: true }} />} />
             <Route path="/negocios/:id" element={<RdvUrbBusinessPage />} />
             <Route path="/propiedades/inmuebles/:id" element={<RdvUrbPropertyFormPage readOnly><RdvUrbRelatedBusinesses /></RdvUrbPropertyFormPage>} />
             <Route path="/propiedades/vehiculos" element={<RdvUrbPropertyListPage category="vehicle" />} />

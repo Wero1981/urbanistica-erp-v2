@@ -6,6 +6,6 @@ export { default as RdvUrbCreateCompanyPage } from './pages/RdvUrbCreateCompanyP
 export { default as RdvUrbCompanyDataPage } from './pages/RdvUrbCompanyDataPage.jsx';
 export { default as RdvUrbCompanyDataEditPage } from './pages/RdvUrbCompanyDataEditPage.jsx';
 
-export { default as RdvUrbCompanyPartnersForm } from "./components/data/forms/RdvUrbCompanyPartnersForm.jsx";
+export { default as RdvUrbCompanyPeopleForm } from "./components/data/forms/RdvUrbCompanyPeopleForm.jsx";
 export { rdvUrbCompanyPartnerService } from "./services/rdvUrbCompanyDataService.js";
 export { default as RdvUrbPartnerPage } from "./pages/RdvUrbPartnerPage.jsx";

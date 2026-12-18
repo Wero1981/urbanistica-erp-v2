@@ -23,7 +23,7 @@ export default function RdvUrbCompanyDocumentFields({ controller, representative
         </div>)}
         {pending.filter((item) => item.document_type === type).map((item) => <div key={item.document_type} className="my-2 break-words text-sm text-amber-700">
           <p>{item.file.name} · Pendiente de guardar</p>
-          <button type="button" disabled={disabled || busy} onClick={() => discard(item.document_type)} className="underline">Quitar selección</button>
+          {canWrite && <button type="button" disabled={disabled || busy} onClick={() => discard(item.document_type)} className="underline">Quitar selección</button>}
         </div>)}
         {!loading && !pending.some((item) => item.document_type === type) && !documents.some((record) => record.document_type === type) && <p className="my-2 text-sm text-slate-500">Pendiente de adjuntar</p>}
         {canWrite && <RdvFileUploadButton

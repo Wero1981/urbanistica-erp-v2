@@ -14,8 +14,9 @@ import RdvUrbCompanyDocuments from "../components/data/RdvUrbCompanyDocuments.js
 import RdvUrbCompanyGeneralView from "../components/data/views/RdvUrbCompanyGeneralView.jsx";
 import RdvUrbCompanyRelationsView from "../components/data/views/RdvUrbCompanyRelationsView.jsx";
 import RdvUrbCompanyGeneralForm from "../components/data/forms/RdvUrbCompanyGeneralForm.jsx";
-import RdvUrbCompanyPartnersForm from "../components/data/forms/RdvUrbCompanyPartnersForm.jsx";
-import RdvUrbCompanyRepresentativesForm from "../components/data/forms/RdvUrbCompanyRepresentativesForm.jsx";
+import RdvUrbCompanyPeople from "../components/data/RdvUrbCompanyPeople.jsx";
+import useRdvUrbCompanyPeople from "../hooks/useRdvUrbCompanyPeople.js";
+import { rdvUrbApiError } from "../../../core/http/rdvUrbApiClient.js";
 import RdvUrbCompanyBankAccountsForm from "../components/data/forms/RdvUrbCompanyBankAccountsForm.jsx";
 
 export default function RdvUrbCompanyDataPage({ editing = false }) {
@@ -27,58 +28,81 @@ export default function RdvUrbCompanyDataPage({ editing = false }) {
     {error || "No hay información disponible."} <button onClick={reload}>Reintentar</button>
   </section>;
   const canWrite = rdvUrbCanWrite(role);
-  return <RdvUrbCompanyWorkspace key={company.id} company={company} reload={reload}
+  return <RdvUrbCompanyWorkspace key={company.id} company={company}
     canWrite={canWrite} editing={editing && canWrite}/>;
 }
 
-function RdvUrbCompanyWorkspace({ company, editing, canWrite, reload }) {
+function RdvUrbCompanyWorkspace({ company, editing, canWrite }) {
   const { selectCompany } = useRdvUrbCompany();
   const { state } = useLocation();
   const navigate = useNavigate();
   const [tab, setTab] = useState(() => tabs.find(item => item.key === state?.tab)?.key ?? "general");
-  const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const canLeave = useRdvUrbPendingChanges(dirty, busy);
+  const [visited, setVisited] = useState([tab]);
+  const people = useRdvUrbCompanyPeople(visited.includes("socios") ? company.id : null);
+  const [generalDirty, setGeneralDirty] = useState(false);
+  const [bankDirty, setBankDirty] = useState(false);
+  const [committing, setCommitting] = useState(false);
+  const [saveError, setSaveError] = useState("");
+  const [generalBusy, setGeneralBusy] = useState(false);
+  const [rowBusy, setRowBusy] = useState(false);
+  const [editingRow, setEditingRow] = useState(false);
+  const busy = generalBusy || rowBusy || committing;
+  const dirty = generalDirty || bankDirty || people.dirty;
+  const canLeave = useRdvUrbPendingChanges(dirty, busy || Boolean(people.modal));
+
   function select(next) {
-    if (next === tab || !canLeave()) return;
-    setDirty(false);
+    if (next === tab || busy || people.modal) return;
+    if (!visited.includes(next)) setVisited(current => [...current, next]);
     setTab(next);
   }
+
   function back() {
-    if (canLeave()) navigate("/datos", { state: { tab } });
+    navigate("/datos", { state: { tab } });
   }
-  function advance() {
-    const next = tabs[tabs.findIndex(item => item.key === tab) + 1];
-    if (next) select(next.key);
-    else back();
+
+  async function saved() {
+    setCommitting(true);
+    setSaveError("");
+    try {
+      await people.commit();
+      await selectCompany(company.id);
+      back();
+    } catch (error) {
+      setSaveError("No se pudo completar el guardado. Las operaciones confirmadas se conservan. " + rdvUrbApiError(error));
+    } finally {
+      setCommitting(false);
+    }
   }
-  const controls = { companyId: company.id, onComplete: advance, onCancel: back,
-    onDirty: setDirty, onBusy: setBusy, readOnly: !editing };
+
+  const rowActive = tab === "cuentas-bancarias" && editingRow;
   return <RdvUrbWorkspace>
     <RdvUrbPageHeader title={company.name}
       description={company.is_active ? "Empresa activa" : "Empresa inactiva"}
-      actions={canWrite && <Link className="rounded border border-border px-2 py-1"
-        to={editing ? "/datos" : "/datos/editar"} state={{ tab }}>
-        {editing ? "Volver a la ficha" : "Editar información"}
-      </Link>}/>
-    <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} key={tab}
-      className="rdv-urb-compact min-h-0 flex-1 overflow-auto">
-      {tab === "general" && (editing ?
-        <RdvUrbCompanyGeneralForm company={company} onCancel={back} onBusy={setBusy} onDirty={setDirty}
-          onSaved={async () => { await selectCompany(company.id); await reload(); }}/> :
-        <>
+      actions={canWrite && !editing && <Link className="rounded border border-border px-2 py-1"
+        to="/datos/editar" state={{ tab }}>Editar información</Link>}/>
+    {saveError && <p role="alert" className="p-2 text-danger">{saveError}</p>}
+    {tabs.map(({ key }) => {
+      if (editing ? key === "general" || !visited.includes(key) : key !== tab) return null;
+      return <div key={key} hidden={key !== tab} inert={committing || generalBusy} role="tabpanel" id={`panel-${key}`}
+        aria-labelledby={`tab-${key}`} className="rdv-urb-compact min-h-0 flex-1 overflow-auto">
+        {key === "general" && <>
           <RdvUrbCompanyGeneralView company={company}/>
-          <RdvUrbCompanyRelationsView companyId={company.id} section={tab}/>
+          <RdvUrbCompanyRelationsView companyId={company.id} />
           <RdvUrbCompanyDocuments companyId={company.id} readOnly/>
-        </>)}
-      {tab === "socios" && <RdvUrbCompanyPartnersForm {...controls}/>}
-      {tab === "representantes" && (editing ? <RdvUrbCompanyRepresentativesForm {...controls}/> :
-        <RdvUrbCompanyRelationsView companyId={company.id} section={tab}/>)}
-      {tab === "cuentas-bancarias" && <RdvUrbCompanyBankAccountsForm {...controls}/>}
-    </div>
+        </>}
+        {key === "socios" && <RdvUrbCompanyPeople companyId={company.id} people={people} busy={busy} readOnly={!editing}/>}
+        {key === "cuentas-bancarias" && <RdvUrbCompanyBankAccountsForm companyId={company.id}
+          readOnly={!editing} active={key === tab && !committing && !generalBusy} onBusy={setRowBusy} onEditing={setEditingRow} onDirty={setBankDirty}/>}
+      </div>;
+    })}
+    {editing && <RdvUrbCompanyGeneralForm company={company} visible={tab === "general"}
+      active={!rowActive && !rowBusy && !people.modal} blocked={bankDirty} committing={committing} dirty={generalDirty}
+      onCancel={() => { if (canLeave()) back(); }} onSaved={saved}
+      onInvalid={() => select("general")} onBusy={setGeneralBusy} onDirty={setGeneralDirty}/>}
     <RdvUrbCompanyDataTabs value={tab} onChange={select}/>
     <RdvUrbStatusBar actions={company.rfc}>
-      {busy ? "Procesando…" : dirty ? "Cambios sin guardar · Ctrl+Enter" : editing ? "Edición" : "Consulta"}
+      {busy ? "Procesando…" : bankDirty && !rowActive ? "Guarde o cancele el registro en Cuentas bancarias" :
+        dirty ? "Cambios sin guardar · Ctrl+Enter" : editing ? "Edición" : "Consulta"}
     </RdvUrbStatusBar>
   </RdvUrbWorkspace>;
 }

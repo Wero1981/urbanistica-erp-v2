@@ -13,7 +13,7 @@ const RDV_URB_EMPTY_ADDRESS = {
   country: "México", references: "", is_primary: true,
 };
 
-export default function useRdvUrbCompanyGeneralEditor(company, onSaved) {
+export default function useRdvUrbCompanyGeneralEditor(company) {
   const [form, setForm] = useState(() => Object.fromEntries(
     ["rfc", "tax_regime", "company_type", "name", "trade_name", "economic_activity"].map((key) => [key, company[key] || (key === "company_type" ? "moral" : "")]),
   ));
@@ -83,8 +83,6 @@ export default function useRdvUrbCompanyGeneralEditor(company, onSaved) {
         onStage: (value) => { stage = value; },
       });
       setSuccess("Todos los datos generales, el domicilio y los adjuntos se guardaron correctamente.");
-      try { await onSaved?.(); }
-      catch { setError("Los datos se guardaron, pero no fue posible actualizar el nombre en la cabecera. Recargue la ficha."); }
       return true;
     } catch (err) {
       setError(`No se pudo guardar ${stage}: ${rdvUrbApiError(err)} Los cambios ya confirmados se conservan; reintente para completar los pendientes.`);

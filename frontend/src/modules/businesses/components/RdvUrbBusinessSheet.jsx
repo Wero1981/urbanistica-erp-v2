@@ -14,11 +14,12 @@ import RdvUrbPageHeader from "../../../shared/components/workspace/RdvUrbPageHea
 import RdvUrbIconButton from "../../../shared/components/workspace/RdvUrbIconButton.jsx";
 import RdvUrbStatusBar from "../../../shared/components/workspace/RdvUrbStatusBar.jsx";
 import RdvUrbParticipations from "./RdvUrbParticipations.jsx";
+import RdvUrbBusinessForm from "./RdvUrbBusinessForm.jsx";
 import RdvUrbMovements from "./RdvUrbMovements.jsx";
 
 export default function RdvUrbBusinessSheet({
   company,id,record,participations,distributions,periods,totals,canWrite,tab,setTab,
-  open,rowSaved,download,message,financeMode,children,date,setDate,syncError,retry,syncing,
+  generalSaved,rowSaved,download,message,date,setDate,syncError,retry,syncing,
 }) {
   const navigate=useNavigate();
   const [filters,setFilters]=useState({income:{},expense:{}});
@@ -27,6 +28,7 @@ export default function RdvUrbBusinessSheet({
   ));
   const [revision,setRevision]=useState(0);
   const [draft,setDraft]=useState(null);
+  const [catalog,setCatalog]=useState(false);
   const [selecting,setSelecting]=useState(false);
   const formRef=useRef(null);
   const [lastSaved,setLastSaved]=useState(null);
@@ -42,7 +44,7 @@ export default function RdvUrbBusinessSheet({
     {key:"income",icon:TrendingUp,label:"Ingresos",total:rdvUrbMoney(totals.income),color:"text-emerald-700"},
     {key:"expense",icon:TrendingDown,label:"Gastos",total:rdvUrbMoney(totals.expenses),color:"text-red-700"},
   ];
-  const blocked=Boolean(financeMode || selecting);
+  const blocked=selecting;
   const canLeave=useRdvUrbSheetNavigation({
     enabled:canWrite && !blocked && !mutation.busy,
     dirty:Boolean(draft || blocked),busy:mutation.busy,create,
@@ -55,29 +57,43 @@ export default function RdvUrbBusinessSheet({
   function change(next){
     if(blocked || !canLeave())return false;
     edit(null);
+    setCatalog(false);
     setTab(next);
     return true;
   }
   function create(next){
+    if(next==="general"){
+      if(canLeave())navigate("/negocios",{state:{newBusiness:true}});
+      return;
+    }
     if(!change(next))return;
     setRevision(value=>value+1);
     edit(next==="partners"?{start_date:rdvUrbToday()}:{date:rdvUrbToday(),payment_method:"transfer"});
   }
   const cancel=()=>edit(null);
-  function saved(row){
+  function saved(row,cancelled){
     cancel();
     setLastSaved(row.id);
+    if(tab==="general"){
+      generalSaved(row);
+      return;
+    }
     if(tab==="partners"){
       setRevision(value=>value+1);
       rowSaved(row);
       return;
     }
-    movements.refresh(rows=>rdvUrbMergeSavedRow(rows,row));
+    movements.refresh(rows=>rdvUrbMergeSavedRow(
+      cancelled ? rdvUrbMergeSavedRow(rows,cancelled) : rows, row,
+    ));
     rowSaved();
   }
   useRdvCaptureShortcuts({
     scope:"business.sheet",sections:tabs,onSection:change,busy:blocked || mutation.busy,
-    onNew:canWrite?()=>{if(canLeave())navigate("/negocios/nuevo");}:undefined,
+    onNew:canWrite && !draft ? () => {
+      if(catalog) edit({kind:tab,is_active:true});
+      else create(tab);
+    } : undefined,
     onSave:draft?()=>formRef.current?.requestSubmit():undefined,
     onCancel:draft?cancel:()=>navigate("/negocios"),
   });
@@ -90,11 +106,9 @@ export default function RdvUrbBusinessSheet({
       title={<>
         <Link to="/negocios" title="Volver a negocios"><ArrowLeft size={16}/></Link>
         <span className="truncate">{record.name}</span>
-        {canWrite && <RdvUrbIconButton label="Editar información" icon={Pencil} disabled={blocked}
-          onClick={()=>{if(canLeave())open({type:"general"});}}/>}
+        {canWrite && <RdvUrbIconButton label="Editar información" icon={Pencil} disabled={blocked || mutation.busy || (tab==="general" && Boolean(draft))}
+          onClick={()=>{if(change("general"))edit(record);}}/>}
       </>}
-      actions={<button className="font-medium text-blue-700" disabled={blocked}
-        onClick={()=>change(tab==="finance"?"general":"finance")}>{tab==="finance"?"Negocios":"Finanzas"}</button>}
       description={<div className="flex items-center gap-3">
         <span>{record.business_type_name??"Sin tipo"}</span>
         <div className="flex gap-2 overflow-x-auto whitespace-nowrap">{properties.length?properties:"Sin inmuebles"}</div>
@@ -105,8 +119,10 @@ export default function RdvUrbBusinessSheet({
       No se pudo actualizar el negocio. {syncError} <button onClick={retry}>Reintentar</button>
     </p>}
     {(mutation.error || download.error) && <p role="alert" className="bg-red-50 px-3 py-1 text-red-800">{mutation.error || download.error}</p>}
-    <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={tab==="finance"?undefined:`tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
-    {tab==="general" && <section className="overflow-auto flex-1">
+    <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="flex min-h-0 flex-1 flex-col">
+    {tab==="general" && draft && <RdvUrbBusinessForm companyId={company.id} record={draft} editing
+      formRef={formRef} mutation={mutation} onSaved={saved} onCancel={cancel}/>}
+    {tab==="general" && !draft && <section className="overflow-auto flex-1">
       <h2 className="bg-slate-100 px-3 py-2 font-semibold">Información del negocio</h2>
       <dl>{[["Nombre",record.name],["Tipo de negocio",record.business_type_name],["Empresa",record.company_name],
         ["Inmuebles relacionados",properties.length?<div className="flex flex-wrap gap-3">{properties}</div>:"Sin inmuebles"]]
@@ -115,9 +131,8 @@ export default function RdvUrbBusinessSheet({
           <dd className="break-words px-3 py-2">{value??"—"}</dd>
         </div>)}</dl>
     </section>}
-    {tab==="finance" && children}
     {tab==="partners" && <RdvUrbParticipations {...common} rows={participations} date={date} setDate={setDate} {...{selecting,setSelecting}}/>}
-    {["income","expense"].includes(tab) && <RdvUrbMovements key={tab} {...common} kind={tab} movements={movements} filters={filters[tab]} setFilters={next=>setFilters(current=>({...current,[tab]:next}))} properties={record.properties} periods={periods}/>}
+    {["income","expense"].includes(tab) && <RdvUrbMovements key={tab} catalog={catalog} setCatalog={setCatalog} onCancelled={retry} {...common} kind={tab} movements={movements} filters={filters[tab]} setFilters={next=>setFilters(current=>({...current,[tab]:next}))} properties={record.properties} periods={periods}/>}
     </div>
     <RdvUrbBottomTabs items={tabs} value={tab} onChange={key=>{if(tab!==key)change(key);}}/>
     <RdvUrbStatusBar actions={"Utilidad neta "+rdvUrbMoney(totals.net)}>

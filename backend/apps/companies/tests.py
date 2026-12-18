@@ -306,10 +306,45 @@ class CompanyM01Tests(APITestCase):
         self.assertEqual(self.client.delete(url).status_code, 204)
         self.assertFalse(CompanyBankAccount.objects.get(pk=result.data["id"]).is_active)
 
+    def test_representative_reuses_active_partner_identity(self):
+        from .models import Person
+        person = Person.objects.create(first_name="Ana", last_name="Pérez")
+        partner = CompanyPartner.objects.create(company=self.company, person=person, ownership_percentage=25)
+        url = "/api/company-representatives/"
+        payload = {"company": self.company.pk, "person_id": person.pk, "position": "Apoderada"}
+        count = Person.objects.count()
+        result = self.client.post(url, payload, format="json")
+        self.assertEqual(result.status_code, 201, result.data)
+        self.assertEqual(result.data["person"]["id"], person.pk)
+        self.assertEqual(Person.objects.count(), count)
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        detail = f"{url}{result.data['id']}/"
+        self.assertEqual(self.client.patch(detail, payload, format="json").status_code, 400)
+        self.assertEqual(self.client.delete(detail).status_code, 204)
+        partner.refresh_from_db()
+        self.assertTrue(partner.is_active)
+        self.assertEqual(partner.ownership_percentage, 25)
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 201)
+
+    def test_representative_requires_one_authorized_identity(self):
+        from .models import Person
+        person = Person.objects.create(first_name="Ana", last_name="Pérez")
+        CompanyPartner.objects.create(company=self.other, person=person)
+        url = "/api/company-representatives/"
+        payload = {"company": self.company.pk, "person_id": person.pk}
+        for data in (payload, {"company": self.company.pk},
+                     {**payload, "person": {"first_name": "Ana", "last_name": "Pérez"}}):
+            self.assertEqual(self.client.post(url, data, format="json").status_code, 400)
+        CompanyPartner.objects.create(company=self.company, person=person, is_active=False)
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 400)
+        self.authenticate("consulta")
+        self.assertEqual(self.client.post(url, payload, format="json").status_code, 403)
+
     def test_shared_person_update_does_not_modify_other_company(self):
         from .models import Person
         person = Person.objects.create(first_name="Ana", last_name="Pérez")
         representative = CompanyRepresentative.objects.create(company=self.company, person=person)
+        local = CompanyPartner.objects.create(company=self.company, person=person)
         other = CompanyPartner.objects.create(company=self.other, person=person, ownership_percentage=10)
         response = self.client.patch(f"/api/company-representatives/{representative.pk}/",
                                      {"person": {"first_name": "Andrea"}}, format="json")
@@ -319,6 +354,8 @@ class CompanyM01Tests(APITestCase):
         representative.refresh_from_db()
         self.assertEqual(representative.person.first_name, "Andrea")
         self.assertNotEqual(other.person_id, representative.person_id)
+        local.refresh_from_db()
+        self.assertEqual(local.person_id, representative.person_id)
 
     def test_relation_dates_identity_and_contribution(self):
         person = {"person_type": "fisica", "first_name": "Ana", "last_name": "Pérez"}

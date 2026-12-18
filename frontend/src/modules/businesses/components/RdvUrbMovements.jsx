@@ -8,6 +8,7 @@ import RdvUrbCombobox from "../../../shared/components/workspace/RdvUrbCombobox.
 import RdvUrbDateInput from "../../../shared/components/workspace/RdvUrbDateInput.jsx";
 import RdvUrbCurrencyInput from "../../../shared/components/workspace/RdvUrbCurrencyInput.jsx";
 import RdvUrbMovementDetails, { RdvUrbMovementToggle } from "./RdvUrbMovementDetails.jsx";
+import RdvUrbIconButton from "../../../shared/components/workspace/RdvUrbIconButton.jsx";
 import { Pencil, Ban } from "lucide-react";
 
 function rdvUrbCorrection(row){
@@ -16,7 +17,7 @@ function rdvUrbCorrection(row){
 }
 
 export default function RdvUrbMovements({
-  companyId,id,canWrite,kind,properties,periods,distributions,draft,setDraft,edit,
+  catalog,setCatalog,onCancelled,companyId,id,canWrite,kind,properties,periods,distributions,draft,setDraft,edit,
   create,cancel,mutation,saved,formRef,download,filters,setFilters,revision,movements,lastSaved,
 }){
   const [expanded,setExpanded]=useState(null);
@@ -34,7 +35,6 @@ export default function RdvUrbMovements({
     pendingFocus.current=name==="receipt" || name==="file" ? "[data-receipt] button" : '[name="'+name+'"]';
     setExpandedDraft(revision);
   }
-  const [catalog,setCatalog]=useState(false);
   const query=useRdvUrbBusinessQuery(useCallback(
     ()=>service.financialCategories(companyId,id),[companyId,id],
   ));
@@ -48,11 +48,11 @@ export default function RdvUrbMovements({
     return true;
   }
   const rows=allRows.filter(matchesFilters);
-  function movementSaved(row){
+  function movementSaved(row,cancelled){
     if(!matchesFilters(row))setFilters({});
     setCatalog(false);
     setExpandedDraft(null);
-    saved(row);
+    saved(row,cancelled);
   }
   const categoryMode=draft?.kind===kind;
   const showCatalog=draft?categoryMode:catalog;
@@ -64,6 +64,14 @@ export default function RdvUrbMovements({
     if(periods.some(includes))return "Periodo cerrado";
     if(distributions.some(includes))return "Periodo con reparto";
     return "";
+  }
+  const original=allRows.find(row=>row.id===draft?.source);
+  const correcting=original?.status==="posted";
+  const invalidProperty=draft?.property && !properties.some(property=>String(property)===String(draft.property));
+  function correct(row){
+    setExpanded(null);
+    setExpandedDraft(revision);
+    edit(rdvUrbCorrection(row));
   }
   const change=key=>value=>setDraft({...draft,[key]:value});
   function submit(event){
@@ -80,10 +88,25 @@ export default function RdvUrbMovements({
         });
       return;
     }
-    if(protection(draft.date) || !categories.some(item=>item.is_active && item.id===draft.category))return;
+    if(invalidProperty || protection(draft.date) || !categories.some(item=>item.is_active && item.id===draft.category))return;
     const payload={...draft};
     delete payload.source;
-    mutation.run(()=>service.createMovement(companyId,id,payload),movementSaved,focusDetail);
+    if(correcting && !window.confirm(
+      `¿Cancelar el movimiento #${original.id} y registrar la corrección? Son dos operaciones. Si falla el alta, el original seguirá cancelado y podrá reintentar la corrección.`
+    ))return;
+    let cancelled;
+    mutation.run(async()=>{
+      if(correcting){
+        cancelled=await service.cancelMovement(companyId,id,original.id);
+      }
+      return service.createMovement(companyId,id,payload);
+    },row=>movementSaved(row,cancelled),errors=>{
+      if(cancelled){
+        movements.refresh(current=>current.map(row=>row.id===cancelled.id?cancelled:row));
+        onCancelled();
+      }
+      focusDetail(errors);
+    });
   }
   function cancelMovement(row){
     if(window.confirm("¿Cancelar el movimiento #"+row.id+" por "+rdvUrbMoney(row.amount)+"? Se conservará en el historial y podrá registrar una corrección.")){
@@ -132,15 +155,17 @@ export default function RdvUrbMovements({
       {canWrite && <button disabled={locked} className="bg-blue-700 text-white" onClick={()=>{
         if(showCatalog)edit({kind,is_active:true});
         else create(kind);
-      }}>{showCatalog?"＋ Nueva categoría":income?"＋ Nuevo ingreso · Alt+I":"＋ Nuevo gasto · Alt+G"}</button>}
+      }}>{showCatalog?"＋ Nueva categoría · Alt+N":income?"＋ Nuevo ingreso · Alt+N / Alt+I":"＋ Nuevo gasto · Alt+N / Alt+G"}</button>}
     </div>
     {!showCatalog && movements.loading && <p role="status">{movements.data?"Actualizando movimientos…":"Cargando movimientos…"}</p>}
     {!showCatalog && movements.error && <button onClick={()=>movements.refresh()}>{movements.error} · Reintentar</button>}
     {query.loading && showCatalog && <p role="status">Cargando categorías…</p>}
     {query.error && <button onClick={query.reload}>{query.error} · Reintentar</button>}
     {draft && !categoryMode && <div className="px-3 py-1 text-amber-800">
-      {draft.source && <p>Alta nueva a partir del movimiento cancelado #{draft.source}. Vuelva a adjuntar el comprobante si corresponde.</p>}
+      {draft.source && <p>{correcting ? "Al guardar se cancelará el movimiento y se registrará la corrección de" : "Nueva corrección del movimiento cancelado"} #{draft.source}. Vuelva a adjuntar el comprobante si corresponde.</p>}
+      {invalidProperty && <p role="alert">El inmueble ya no está vinculado. Seleccione otro o quite el vínculo en Detalles.</p>}
       {protection(draft.date) && <p role="alert">{protection(draft.date)}. Elija otra fecha.</p>}
+      {draft.category && !categories.some(item=>item.is_active && item.id===draft.category) && <p role="alert">Seleccione una categoría activa.</p>}
       {query.data && !categories.some(item=>item.is_active) && <p>Sin categorías activas. Cancele la fila y abra Categorías para habilitar una.</p>}
     </div>}
     <form ref={formRef} onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
@@ -165,10 +190,12 @@ export default function RdvUrbMovements({
               <td data-label="Importe" className="text-right">{rdvUrbMoney(row.amount)}</td>
               <td><RdvUrbMovementToggle row={row} expanded={expanded===row.id}
                 onToggle={()=>setExpanded(expanded===row.id?null:row.id)}/></td>
-              <td>{protection(row.date) || (canWrite && (row.status==="posted"?
-                <button type="button" title="Cancelar movimiento" disabled={locked} onClick={()=>cancelMovement(row)}><Ban size={15}/></button>:
-                <button type="button" title="Editar como corrección nueva" disabled={locked}
-                  onClick={()=>{setExpanded(null);setExpandedDraft(revision);edit(rdvUrbCorrection(row));}}><Pencil size={15}/></button>))}</td>
+              <td>{protection(row.date) || (canWrite && <>
+                <RdvUrbIconButton label={row.status==="posted"?"Editar mediante corrección":"Editar como corrección nueva"}
+                  icon={Pencil} disabled={locked} onClick={()=>correct(row)}/>
+                {row.status==="posted" && <RdvUrbIconButton label="Cancelar movimiento" icon={Ban}
+                  disabled={locked} onClick={()=>cancelMovement(row)}/>}
+              </>)}</td>
             </tr>
             {expanded===row.id && <RdvUrbMovementDetails row={row} busy={download.busy}
               onDownload={()=>download.run(()=>service.download(companyId,id,"movements/"+row.id+"/receipt/",row.receipt_name))}/>}

@@ -33,6 +33,8 @@ export default function RdvUrbMovementDetails({row,change,properties,onDownload,
         <label>Inmueble relacionado
           {change ? <select name="property" value={row.property??""} onChange={e=>change("property")(e.target.value)}>
             <option value="">Sin inmueble</option>
+            {row.property && !properties.some(id=>String(id)===String(row.property)) &&
+              <option disabled value={row.property}>#{row.property} · Sin vínculo</option>}
             {properties.map(property=><option key={property} value={property}>#{property}</option>)}
           </select> : <strong>{row.property?"#"+row.property:"Sin inmueble"}</strong>}
         </label>

@@ -76,6 +76,10 @@ export const rdvUrbCompanyDataService = {
   bankAccounts: rdvUrbCompanyBankAccountService,
 };
 
+export function rdvUrbCompanyRelationService(kind) {
+  return kind === "partner" ? rdvUrbCompanyDataService.partners : rdvUrbCompanyDataService.representatives;
+}
+
 /** Adjuntos privados: las descargas conservan JWT y empresa explícita. */
 export const rdvUrbCompanyDocumentService = {
   list: (companyId) => rdvUrbListCompanyRecords("company-documents", companyId),

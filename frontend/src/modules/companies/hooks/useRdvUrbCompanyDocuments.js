@@ -7,13 +7,13 @@ import { rdvUrbCompanyDocumentService } from "../services/rdvUrbCompanyDataServi
 
 import { rdvUrbCommitCompanyDocuments } from "../utils/rdvUrbCommitCompanyDocuments.js";
 
-export default function useRdvUrbCompanyDocuments(companyId, representativeId, readOnly, deferred = false, partnerId = null) {
+export default function useRdvUrbCompanyDocuments(companyId, representativeId, readOnly, deferred = false, partnerId = null, initialFiles = []) {
   const { role } = useRdvUrbAuth();
   const { records, setRecords, loading, error, setError, reload } = useRdvUrbCompanyRecords(companyId, rdvUrbCompanyDocumentService);
   const [busy, setBusy] = useState(false);
-  const [pending, setPending] = useState([]);
+  const [pending, setPending] = useState(initialFiles);
   const [removals, setRemovals] = useState([]);
-  const pendingRef = useRef([]);
+  const pendingRef = useRef(initialFiles);
   const removalsRef = useRef([]);
 
   function discard(type) {
@@ -21,9 +21,9 @@ export default function useRdvUrbCompanyDocuments(companyId, representativeId, r
     setPending(pendingRef.current);
   }
 
-  async function commit() {
+  async function commit(relation = {}) {
     await rdvUrbCommitCompanyDocuments({
-      companyId, pending: [...pendingRef.current], removals: [...removalsRef.current],
+      companyId, pending: pendingRef.current.map(item => ({ ...item, ...relation })), removals: [...removalsRef.current],
       service: rdvUrbCompanyDocumentService,
       onCreated(item, record) {
         discard(item.document_type);

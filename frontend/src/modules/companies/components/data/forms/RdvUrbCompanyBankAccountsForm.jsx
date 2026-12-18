@@ -12,7 +12,7 @@ import "./rdv-urb-bank-accounts.css";
 
 const rdvUrbMaskBankNumber = value => value ? "•••• " + String(value).slice(-4) : "—";
 
-export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, onComplete, onCancel, onDirty, onBusy}) {
+export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, active, onEditing, onDirty, onBusy}) {
   const bank = useRdvUrbBankAccounts(companyId, readOnly, onDirty);
   const {records, form, saving, showForm, editingId, canWrite, canDelete} = bank;
   const [expanded, setExpanded] = useState(null);
@@ -24,11 +24,12 @@ export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, onCo
     if (record) bank.edit(record);
     else bank.create();
   }
+  useEffect(() => { if (active) onEditing(showForm); }, [active, showForm, onEditing]);
   useRdvCaptureShortcuts({
-    scope: "company.accounts", busy: saving || readOnly || deleting !== null,
+    scope: "company.accounts", busy: !active || saving || readOnly || deleting !== null,
     onNew: canWrite && !showForm ? () => start() : undefined,
     onSave: showForm ? () => ref.current?.requestSubmit() : undefined,
-    onCancel: showForm ? bank.reset : onCancel,
+    onCancel: showForm ? bank.reset : undefined,
   });
 
   function input(name, label, props) {
@@ -69,10 +70,6 @@ export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, onCo
       {bank.loading && <span role="status">Cargando cuentas…</span>}
       {bank.error && <span role="alert" className="text-danger">{bank.error}</span>}
       {bank.success && <span role="status">{bank.success}</span>}
-      {!readOnly && !showForm && <div className="ml-auto">
-        <button disabled={saving} onClick={onCancel}>Volver</button>
-        <button disabled={saving} onClick={onComplete}>Finalizar</button>
-      </div>}
     </div>
     <form ref={ref} className="flex min-h-0 flex-1 flex-col" onSubmit={event=>{
       event.preventDefault();

@@ -120,9 +120,13 @@ class PersonRelationSerializer(serializers.ModelSerializer):
             shared = any(model.objects.filter(person=instance.person).exclude(company=instance.company).exists()
                          for model in (CompanyPartner, CompanyRepresentative))
             if shared:
+                original_id = instance.person_id
                 person = instance.person
                 person.pk = None
                 person.save()
+                # Conservar ambos roles juntos al aislar una persona histórica.
+                for model in (CompanyPartner, CompanyRepresentative):
+                    model.objects.filter(company=instance.company, person_id=original_id, is_active=True).update(person=person)
                 instance.person = person
             serializer = PersonSerializer(
                 instance.person,
@@ -148,16 +152,45 @@ class CompanyPartnerSerializer(PersonRelationSerializer):
 
 
 class CompanyRepresentativeSerializer(PersonRelationSerializer):
-    """Serializa representantes legales y sus facultades."""
+    """Admite una persona nueva o la identidad de un socio activo de la empresa."""
+
+    person = PersonSerializer(required=False)
+    person_id = serializers.IntegerField(write_only=True, required=False, min_value=1, max_value=2**63 - 1)
+
+    def validate(self, attrs):
+        attrs = super().validate(attrs)
+        if self.instance is not None:
+            if "person_id" in attrs:
+                raise serializers.ValidationError({"person_id": "No se puede sustituir la persona asignada."})
+        elif ("person" in attrs) == ("person_id" in attrs):
+            raise serializers.ValidationError({"person": "Indique una persona nueva o el identificador de un socio."})
+        return attrs
+
+    @transaction.atomic
+    def create(self, validated_data):
+        person_id = validated_data.pop("person_id", None)
+        if person_id is None:
+            return super().create(validated_data)
+        company = validated_data["company"]
+        partner = CompanyPartner.objects.select_for_update().filter(
+            company=company, person_id=person_id, is_active=True, person__is_active=True,
+        ).first()
+        if partner is None:
+            raise serializers.ValidationError({"person_id": "Seleccione un socio activo de esta empresa."})
+        if CompanyRepresentative.objects.filter(company=company, person_id=person_id, is_active=True).exists():
+            raise serializers.ValidationError({"person_id": "El socio ya es representante legal."})
+        return CompanyRepresentative.objects.create(person_id=person_id, **validated_data)
 
     class Meta:
         model = CompanyRepresentative
         fields = (
-            "id", "company", "person", "position", "powers_description",
+            "id", "company", "person", "person_id", "position", "powers_description",
             "power_deed_number", "start_date", "end_date", "notes",
             "is_active", "created_at", "updated_at",
         )
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
+
+
 class CompanyBankAccountSerializer(serializers.ModelSerializer):
     """Serializa las cuentas bancarias asociadas a una empresa activa."""
 

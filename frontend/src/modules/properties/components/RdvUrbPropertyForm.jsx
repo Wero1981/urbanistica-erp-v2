@@ -1,5 +1,5 @@
 import RdvUrbBottomTabs from "../../../shared/components/workspace/RdvUrbBottomTabs.jsx";
-import RdvUrbButton from "../../../shared/components/workspace/RdvUrbButton.jsx";
+import RdvUrbFormActions from "../../../shared/components/workspace/RdvUrbFormActions.jsx";
 import RdvUrbFormGrid from "../../../shared/components/workspace/RdvUrbFormGrid.jsx";
 import RdvUrbFormSection from "../../../shared/components/workspace/RdvUrbFormSection.jsx";
 import RdvUrbStatusBar from "../../../shared/components/workspace/RdvUrbStatusBar.jsx";
@@ -118,14 +118,8 @@ export default function RdvUrbPropertyForm({ property, types = [], category = "p
         </RdvUrbFormGrid>
       </RdvUrbFormSection>}
     </div>)}
-    <div className="flex shrink-0 justify-end gap-2 border-t border-border p-1">
-      <RdvUrbButton variant="secondary" disabled={saving} onClick={() => { if (canLeave()) onCancel(); }}>
-        {readOnly ? "Volver al listado" : "Cancelar"} · Esc
-      </RdvUrbButton>
-      {!readOnly && <RdvUrbButton type="submit" disabled={blocked} aria-keyshortcuts="Control+Enter">
-        {saving ? "Guardando…" : "Guardar · Ctrl+Enter"}
-      </RdvUrbButton>}
-    </div>
+    <RdvUrbFormActions readOnly={readOnly} saving={saving} blocked={blocked}
+      onCancel={() => { if (canLeave()) onCancel(); }}/>
     <RdvUrbBottomTabs items={blocks} value={tab} onChange={setTab}/>
     <RdvUrbStatusBar>{readOnly ? "Consulta" : dirty ? "Cambios sin guardar" : "Edición"}</RdvUrbStatusBar>
   </Container>;

@@ -220,7 +220,7 @@ export default function RdvUrbSidebar({
                         </p>
                     </div>
 
-                    {/* Control del Sidebar en escritorio. */}
+                       {/* Control del Sidebar en escritorio. */}
                     <button
                         type="button"
                         onClick={onToggle}
@@ -232,7 +232,7 @@ export default function RdvUrbSidebar({
                         }
                         title={
                             isCollapsed
-                                ? "Fijar menú expandido (Ctrl B)"
+                                ? "Fijar menú expandido (Ctrl+B)"
                                 : "Contraer menú (Ctrl+B)"
                         }
                         className={`
