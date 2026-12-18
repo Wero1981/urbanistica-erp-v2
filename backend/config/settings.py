@@ -52,7 +52,11 @@ INSTALLED_APPS = [
     # Aplicaciones de propiedades
     "apps.properties.apps.PropertiesConfig",
     "apps.businesses.apps.BusinessesConfig",
+    "apps.demo.apps.DemoConfig",
 ]
+
+# Habilitación explícita; el generador nunca se ejecuta durante el arranque.
+DEMO_SEED_ENABLED = os.getenv("DEMO_SEED_ENABLED", "false").lower() == "true"
 
 AUTH_USER_MODEL = "accounts.User"
 

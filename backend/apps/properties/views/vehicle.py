@@ -7,6 +7,7 @@ from apps.companies.services.company_context import get_active_company
 from ..models import Asset, AssetOperation, Vehicle
 from ..permissions import PropertyPermission
 from ..serializers import AssetOperationSerializer, VehicleSerializer
+from ..services.vehicle_identifier import generate_vehicle_identifier
 
 
 class VehicleViewSet(ModelViewSet):
@@ -25,12 +26,9 @@ class VehicleViewSet(ModelViewSet):
     @transaction.atomic
     def perform_create(self, serializer):
         company = get_active_company(self.request)
-        prefix = f"{company.prefix or 'EMP'}-VEH-"
-        number = 1
-        while Asset.objects.filter(company=company, code=f"{prefix}{number:04d}").exists():
-            number += 1
+        code = generate_vehicle_identifier(company)
         data = serializer.validated_data.pop("asset", {}) or {}
-        asset = Asset.objects.create(company=company, code=f"{prefix}{number:04d}", category=Asset.Category.VEHICLE, name=data.get("name") or f"{serializer.validated_data.get('brand', '')} {serializer.validated_data.get('model', '')}".strip())
+        asset = Asset.objects.create(company=company, code=code, category=Asset.Category.VEHICLE, name=data.get("name") or f"{serializer.validated_data.get('brand', '')} {serializer.validated_data.get('model', '')}".strip())
         serializer.save(asset=asset)
 
     @action(detail=True, methods=["get", "post"])
