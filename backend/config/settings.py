@@ -55,6 +55,7 @@ INSTALLED_APPS = [
     "apps.properties.apps.PropertiesConfig",
     "apps.businesses.apps.BusinessesConfig",
     "apps.demo.apps.DemoConfig",
+    "apps.dashboard.apps.DashboardConfig",
 ]
 
 # Habilitación explícita; el generador nunca se ejecuta durante el arranque.
