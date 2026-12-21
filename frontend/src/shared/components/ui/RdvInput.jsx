@@ -4,6 +4,8 @@
 
 export default function RdvInput({
   id,
+  ref,
+  compact = false,
   label,
   error,
   helperText,
@@ -13,6 +15,8 @@ export default function RdvInput({
   const descriptionId = error || helperText
     ? `${id}-description`
     : undefined;
+
+  if (compact) return <input id={id} ref={ref} aria-invalid={Boolean(error)} className={className} {...props} />;
 
   return (
     <div className="space-y-2">
@@ -26,6 +30,7 @@ export default function RdvInput({
       )}
 
       <input
+        ref={ref}
         id={id}
         aria-invalid={Boolean(error)}
         aria-describedby={descriptionId}

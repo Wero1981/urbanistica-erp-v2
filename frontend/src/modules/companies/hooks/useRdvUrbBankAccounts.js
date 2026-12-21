@@ -62,21 +62,9 @@ export default function useRdvUrbBankAccounts(companyId, readOnly, onDirty) {
         onDirty(true);
         const { name, value } = event.target;
 
-        let normalizedValue = value;
-
-        if (
-            ["account_number", "clabe", "card_number"].includes(name)
-        ) {
-            normalizedValue = value.replace(/[^0-9]/g, "");
-        }
-
-        if (name === "currency") {
-            normalizedValue = value.toUpperCase();
-        }
-
         setForm((current) => ({
             ...current,
-            [name]: normalizedValue,
+            [name]: value,
         }));
     }
 

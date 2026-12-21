@@ -57,8 +57,9 @@ export default function useRdvUrbPostalCode(value, onChange) {
   }, [postalCode]);
 
   function changePostalCode(event) {
-    const code = event.target.value.replace(/\D/g, "").slice(0, 5);
+    const code = event.target.value;
     setSettlements([]);
+    setLoading(false);
     setError("");
     onChange({
       ...value,

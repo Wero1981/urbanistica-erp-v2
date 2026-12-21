@@ -19,7 +19,7 @@ export default function RdvUrbPropertyPayments({ payments, onChange, readOnly, d
         ]} />
         {payment.method && payment.method !== "cash" && <RdvUrbField name={`bank-${payment.id}`} label="Banco" value={payment.bank} onChange={(value) => update(payment.id, "bank", value)} readOnly={readOnly} maxLength={persistent ? 200 : undefined} required />}
         <RdvUrbField name={`date-${payment.id}`} label="Fecha" type="date" value={payment.date} onChange={(value) => update(payment.id, "date", value)} readOnly={readOnly} required />
-        <RdvUrbField name={`amount-${payment.id}`} label="Importe" type="number" min="0.01" step="0.01" value={payment.amount} onChange={(value) => update(payment.id, "amount", value)} readOnly={readOnly} required />
+        <RdvUrbField name={`amount-${payment.id}`} label="Importe" mask="currency" min="0.01" step="0.01" value={payment.amount} onChange={(value) => update(payment.id, "amount", value)} readOnly={readOnly} required />
         <RdvUrbPropertyAttachment name={`receipt-${payment.id}`} label="Comprobante de pago" value={payment.receipt} onChange={(value) => update(payment.id, "receipt", value)} readOnly={readOnly} disabled={disabled} persistent={persistent} onDownload={onDownload} downloading={downloading} />
       </div>
       {!readOnly && <button type="button" onClick={() => onChange(payments.filter((item) => item.id !== payment.id))} className="text-sm text-red-700">Quitar pago</button>}

@@ -1,3 +1,5 @@
+import re
+from apps.companies.validators import CaptureNormalizationMixin
 from rest_framework import serializers
 from ..models import Asset, Vehicle, VehiclePayment
 from .vehicle_payment import VehiclePaymentSerializer
@@ -10,7 +12,14 @@ class VehicleAssetSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
-class VehicleSerializer(serializers.ModelSerializer):
+class VehicleSerializer(CaptureNormalizationMixin, serializers.ModelSerializer):
+    uppercase_fields = ("vin", "plates")
+
+    def validate_vin(self, value):
+        if value and not re.fullmatch(r"[A-HJ-NPR-Z0-9]{17}", value):
+            raise serializers.ValidationError("El NIV debe contener 17 caracteres sin I, O ni Q.")
+        return value
+
     asset = VehicleAssetSerializer(required=False)
     operations = serializers.SerializerMethodField()
     payments = VehiclePaymentSerializer(many=True, required=False)
@@ -19,6 +28,9 @@ class VehicleSerializer(serializers.ModelSerializer):
         model = Vehicle
         fields = ("id", "asset", "vehicle_type", "brand", "model", "year", "vin", "plates", "color", "acquisition_date", "seller", "initial_value", "registration_state", "notes", "payments", "operations")
         read_only_fields = ("id", "operations")
+        # El servidor asigna un bien nuevo; OneToOne ya impide repetirlo.
+        # El validador compuesto exigiría un asset controlado por el cliente.
+        validators = []
 
     def get_operations(self, obj):
         return [{"id": item.id, "kind": item.kind, "date": item.date, "amount": item.amount, "counterparty": item.counterparty, "reference": item.reference, "description": item.description} for item in obj.asset.operations.all()]

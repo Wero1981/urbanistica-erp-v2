@@ -28,18 +28,18 @@ export default function RdvUrbAddressForm({ value, onChange, disabled = false })
       </header>
 
       <div className="grid gap-5 md:grid-cols-2">
-        <RdvUrbPostalCodeSelector value={value} onChange={onChange} disabled={disabled} />
+        <RdvUrbPostalCodeSelector required={false} value={value} onChange={onChange} disabled={disabled} />
 
         <div className="md:col-span-2">
           <RdvFormField id="property-street" label="Calle">
-            <RdvInput id="property-street" name="street" value={value.street ?? ""} onChange={change} disabled={disabled} />
+            <RdvInput id="property-street" name="street" maxLength={200} value={value.street ?? ""} onChange={change} disabled={disabled} />
           </RdvFormField>
         </div>
         <RdvFormField id="property-exterior-number" label="Número exterior">
-          <RdvInput id="property-exterior-number" name="exterior_number" value={value.exterior_number ?? ""} onChange={change} disabled={disabled} />
+          <RdvInput id="property-exterior-number" name="exterior_number" maxLength={30} value={value.exterior_number ?? ""} onChange={change} disabled={disabled} />
         </RdvFormField>
         <RdvFormField id="property-interior-number" label="Número interior">
-          <RdvInput id="property-interior-number" name="interior_number" value={value.interior_number ?? ""} onChange={change} disabled={disabled} />
+          <RdvInput id="property-interior-number" name="interior_number" maxLength={30} value={value.interior_number ?? ""} onChange={change} disabled={disabled} />
         </RdvFormField>
       </div>
     </section>

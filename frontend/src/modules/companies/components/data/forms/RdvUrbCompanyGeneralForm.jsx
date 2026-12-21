@@ -6,7 +6,7 @@ import useRdvUrbCompanyGeneralEditor from "../../../hooks/useRdvUrbCompanyGenera
 import RdvUrbCompanyAddressFields from "./RdvUrbCompanyAddressFields.jsx";
 import RdvUrbCompanyDocumentFields from "../RdvUrbCompanyDocumentFields.jsx";
 import RdvFormField from "../../../../../shared/components/ui/RdvFormField.jsx";
-import RdvInput from "../../../../../shared/components/ui/RdvInput.jsx";
+import RdvMaskedInput from "../../../../../shared/components/ui/RdvMaskedInput.jsx";
 import RdvSelect from "../../../../../shared/components/ui/RdvSelect.jsx";
 import RdvTextarea from "../../../../../shared/components/ui/RdvTextarea.jsx";
 
@@ -71,8 +71,8 @@ export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, o
       <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-slate-200 p-4">
         <legend className="px-1 font-semibold">Información general y fiscal</legend>
         <div className="rdv-urb-grid [--field-width:12rem]">
-        <RdvFormField id="company-rfc" label="RFC" required error={errors.rfc}>
-          <RdvInput id="company-rfc" name="rfc" value={form.rfc} onChange={change} maxLength={13} required disabled={disabled} />
+        <RdvFormField id="company-rfc" label="RFC" error={errors.rfc}>
+          <RdvMaskedInput id="company-rfc" name="rfc" personType={form.company_type} value={form.rfc} onChange={change} maxLength={13} disabled={disabled} />
         </RdvFormField>
         <RdvFormField id="company-tax-regime" label="Régimen fiscal" required>
           <RdvSelect id="company-tax-regime" name="tax_regime" value={form.tax_regime} onChange={change} required disabled={disabled} options={[
@@ -109,7 +109,7 @@ export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, o
           required
           error={errors.name}
         >
-          <RdvInput
+          <RdvMaskedInput
             id="company-name"
             name="name"
             value={form.name}
@@ -128,7 +128,7 @@ export default function RdvUrbCompanyGeneralForm({ company, onSaved, onCancel, o
           id="company-trade-name"
           label="Nombre comercial"
         >
-          <RdvInput
+          <RdvMaskedInput
             id="company-trade-name"
             name="trade_name"
             value={form.trade_name}

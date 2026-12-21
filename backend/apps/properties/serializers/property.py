@@ -1,3 +1,4 @@
+from apps.locations.validators import validate_postal_code
 """Serializadores de bienes patrimoniales e inmuebles."""
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
@@ -28,6 +29,20 @@ class AssetSerializer(serializers.ModelSerializer):
 
 class PropertySerializer(serializers.ModelSerializer):
     """Crea y actualiza un inmueble junto con su bien patrimonial."""
+
+    validate_postal_code = staticmethod(validate_postal_code)
+
+    def validate_land_area(self, value):
+        if value is not None and value < 0:
+            raise serializers.ValidationError("La superficie no puede ser negativa.")
+        return value
+
+    validate_construction_area = validate_land_area
+
+    def validate_levels(self, value):
+        if value is not None and not 0 <= value <= 32767:
+            raise serializers.ValidationError("Los niveles deben estar entre 0 y 32767.")
+        return value
 
     asset = AssetSerializer()
     payments = PropertyPaymentSerializer(many=True, required=False)

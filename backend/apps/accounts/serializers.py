@@ -9,7 +9,7 @@ from .permissions import role_code
 
 
 class LoginSerializer(serializers.Serializer):
-    username = serializers.CharField()
+    username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
     def validate(self, attrs):

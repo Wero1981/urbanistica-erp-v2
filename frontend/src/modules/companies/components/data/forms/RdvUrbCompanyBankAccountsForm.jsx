@@ -1,3 +1,4 @@
+import RdvMaskedInput from "../../../../../shared/components/ui/RdvMaskedInput.jsx";
 import { Fragment, useEffect, useRef, useState } from "react";
 import useRdvCaptureShortcuts from "../../../../../core/navigation/hooks/useRdvCaptureShortcuts.js";
 import RdvUrbButton from "../../../../../shared/components/workspace/RdvUrbButton.jsx";
@@ -33,7 +34,7 @@ export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, acti
   });
 
   function input(name, label, props) {
-    return <input className="w-full min-w-0" aria-label={label} name={name} autoComplete="off"
+    return <RdvMaskedInput compact className="w-full min-w-0" aria-label={label} name={name} autoComplete="off"
       value={form[name]} onChange={bank.change} disabled={saving} {...props}/>;
   }
   function toggle(id) {

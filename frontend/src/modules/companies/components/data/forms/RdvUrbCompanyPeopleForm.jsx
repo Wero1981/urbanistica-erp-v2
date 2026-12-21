@@ -1,7 +1,7 @@
 import RdvUrbField from "../../../../../shared/components/workspace/RdvUrbField.jsx";
 import useRdvCaptureShortcuts from "../../../../../core/navigation/hooks/useRdvCaptureShortcuts.js";
 import RdvFormField from "../../../../../shared/components/ui/RdvFormField.jsx";
-import RdvInput from "../../../../../shared/components/ui/RdvInput.jsx";
+import RdvMaskedInput from "../../../../../shared/components/ui/RdvMaskedInput.jsx";
 import RdvSelect from "../../../../../shared/components/ui/RdvSelect.jsx";
 import RdvTextarea from "../../../../../shared/components/ui/RdvTextarea.jsx";
 import { useRef } from "react";
@@ -53,47 +53,47 @@ export default function RdvUrbCompanyPeopleForm({ companyId, kind, record, onCan
           {form.person.person_type === "fisica" ? (
             <>
               <RdvFormField id={`${kind}-first-name`} label="Nombre(s)" required>
-                <RdvInput id={`${kind}-first-name`} name="first_name" value={form.person.first_name} onChange={changePerson} disabled={saving} required />
+                <RdvMaskedInput id={`${kind}-first-name`} name="first_name" maxLength={100} value={form.person.first_name} onChange={changePerson} disabled={saving} required />
               </RdvFormField>
               <RdvFormField id={`${kind}-last-name`} label="Apellidos" required>
-                <RdvInput id={`${kind}-last-name`} name="last_name" value={form.person.last_name} onChange={changePerson} disabled={saving} required />
+                <RdvMaskedInput id={`${kind}-last-name`} name="last_name" maxLength={150} value={form.person.last_name} onChange={changePerson} disabled={saving} required />
               </RdvFormField>
               <RdvFormField id={`${kind}-curp`} label="CURP">
-                <RdvInput id={`${kind}-curp`} name="curp" value={form.person.curp} onChange={changePerson} disabled={saving} maxLength={18} />
+                <RdvMaskedInput id={`${kind}-curp`} name="curp" value={form.person.curp} onChange={changePerson} disabled={saving} maxLength={18} />
               </RdvFormField>
             </>
           ) : (
             <RdvFormField id={`${kind}-business-name`} label="Razón social" required>
-              <RdvInput id={`${kind}-business-name`} name="business_name" value={form.person.business_name} onChange={changePerson} disabled={saving} required />
+              <RdvMaskedInput id={`${kind}-business-name`} name="business_name" maxLength={200} value={form.person.business_name} onChange={changePerson} disabled={saving} required />
             </RdvFormField>
           )}
           <RdvFormField id={`${kind}-rfc`} label="RFC">
-            <RdvInput id={`${kind}-rfc`} name="rfc" value={form.person.rfc} onChange={changePerson} disabled={saving} maxLength={13} />
+            <RdvMaskedInput id={`${kind}-rfc`} name="rfc" personType={form.person.person_type} value={form.person.rfc} onChange={changePerson} disabled={saving} maxLength={13} />
           </RdvFormField>
           <RdvFormField id={`${kind}-nationality`} label="Nacionalidad">
-            <RdvInput id={`${kind}-nationality`} name="nationality" value={form.person.nationality} onChange={changePerson} disabled={saving} />
+            <RdvMaskedInput id={`${kind}-nationality`} name="nationality" maxLength={100} value={form.person.nationality} onChange={changePerson} disabled={saving} />
           </RdvFormField>
           <RdvFormField id={`${kind}-email`} label="Correo electrónico">
-            <RdvInput id={`${kind}-email`} name="email" type="email" value={form.person.email} onChange={changePerson} disabled={saving} />
+            <RdvMaskedInput id={`${kind}-email`} name="email" type="email" value={form.person.email} onChange={changePerson} disabled={saving} />
           </RdvFormField>
           <RdvFormField id={`${kind}-phone`} label="Teléfono">
-            <RdvInput id={`${kind}-phone`} name="phone" value={form.person.phone} onChange={changePerson} disabled={saving} />
+            <RdvMaskedInput id={`${kind}-phone`} name="phone" value={form.person.phone} onChange={changePerson} disabled={saving} />
           </RdvFormField>
 
           </>}
           {partner ? (
             <>
               <RdvFormField id="partner-contribution" label="Aportación de capital">
-                <RdvInput id="partner-contribution" name="contribution_amount" type="number" min="0" step="0.01" value={form.contribution_amount} onChange={change} disabled={saving} />
+                <RdvMaskedInput id="partner-contribution" name="contribution_amount" type="number" min="0" step="0.01" value={form.contribution_amount} onChange={change} disabled={saving} />
               </RdvFormField>
             </>
           ) : (
             <>
               <RdvFormField id="representative-position" label="Cargo" required>
-                <RdvInput id="representative-position" name="position" value={form.position} onChange={change} disabled={saving} required />
+                <RdvMaskedInput id="representative-position" name="position" maxLength={150} value={form.position} onChange={change} disabled={saving} required />
               </RdvFormField>
               <RdvFormField id="representative-deed" label="Escritura del poder">
-                <RdvInput id="representative-deed" name="power_deed_number" value={form.power_deed_number} onChange={change} disabled={saving} />
+                <RdvMaskedInput id="representative-deed" name="power_deed_number" maxLength={100} value={form.power_deed_number} onChange={change} disabled={saving} />
               </RdvFormField>
               <div className="col-span-full">
                 <RdvFormField id="representative-powers" label="Facultades otorgadas">

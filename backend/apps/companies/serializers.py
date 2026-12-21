@@ -1,3 +1,5 @@
+from apps.locations.validators import validate_postal_code
+from .validators import CaptureNormalizationMixin, IdentityValidationMixin
 from rest_framework import serializers
 from apps.accounts.models import Role
 from apps.accounts.permissions import role_code
@@ -20,7 +22,9 @@ from apps.businesses.services.financial_category import (
 )
 
 
-class CompanySerializer(serializers.ModelSerializer):
+class CompanySerializer(IdentityValidationMixin, serializers.ModelSerializer):
+    identity_type_field = "company_type"
+
     class Meta:
         model = Company
         fields = (
@@ -64,6 +68,8 @@ class CompanySerializer(serializers.ModelSerializer):
 
 
 class CompanyAddressSerializer(serializers.ModelSerializer):
+    validate_postal_code = staticmethod(validate_postal_code)
+
     """Serializa domicilios asociados a una empresa activa."""
 
     company = serializers.PrimaryKeyRelatedField(
@@ -93,7 +99,7 @@ class CompanyAddressSerializer(serializers.ModelSerializer):
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
 
 
-class PersonSerializer(serializers.ModelSerializer):
+class PersonSerializer(IdentityValidationMixin, serializers.ModelSerializer):
     """Representa los datos personales compartidos por relaciones empresariales."""
 
     class Meta:
@@ -114,6 +120,7 @@ class PersonSerializer(serializers.ModelSerializer):
         read_only_fields = ("id",)
 
     def validate(self, attrs):
+        attrs = super().validate(attrs)
         person_type = attrs.get(
             "person_type", getattr(self.instance, "person_type", "fisica")
         )
@@ -294,12 +301,15 @@ class CompanyRepresentativeSerializer(PersonRelationSerializer):
         read_only_fields = ("id", "is_active", "created_at", "updated_at")
 
 
-class CompanyBankAccountSerializer(serializers.ModelSerializer):
+class CompanyBankAccountSerializer(CaptureNormalizationMixin, serializers.ModelSerializer):
     """Serializa las cuentas bancarias asociadas a una empresa activa."""
 
     company = serializers.PrimaryKeyRelatedField(
         queryset=Company.objects.filter(is_active=True),
     )
+
+    uppercase_fields = ("currency",)
+    digit_fields = ("account_number", "clabe", "card_number")
 
     # Número completo de tarjeta utilizado únicamente para validación.
     card_number = serializers.CharField(
