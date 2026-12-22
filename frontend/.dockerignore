@@ -1,0 +1,51 @@
+# Excluir todo por defecto.
+**
+
+# Archivos necesarios para la compilacion.
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!index.html
+!vite.config.js
+
+# Codigo fuente.
+!src/
+!src/**
+
+# Recursos publicos.
+!public/
+!public/**
+
+# Configuracion de Nginx.
+!nginx/
+!nginx/default.conf
+
+# Exclusiones de seguridad.
+**/.env
+**/.env.*
+**/*.env
+**/.git
+**/.gitignore
+**/.npmrc
+**/.ssh
+**/.aws
+**/node_modules
+**/dist
+**/.vite
+**/.cache
+**/coverage
+**/private
+**/secrets
+**/credentials
+**/backups
+**/*.key
+**/*.pem
+**/*.p12
+**/*.pfx
+**/*.sql
+**/*.log
+**/*.bak
+**/*.tmp
+**/*.old
+**/*~
