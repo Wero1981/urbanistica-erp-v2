@@ -15,24 +15,92 @@ from datetime import timedelta
 from corsheaders.defaults import default_headers
 from pathlib import Path
 from dotenv import load_dotenv
+from django.core.exceptions import ImproperlyConfigured
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
 
+# ============================================================
+# AMBIENTE DE EJECUCION
+# ============================================================
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
+APP_ENV = os.getenv("APP_ENV", "production").strip().lower()
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ["DJANGO_SECRET_KEY"]
-DEBUG = os.getenv("DJANGO_DEBUG", "False").lower() == "true"
+VALID_ENVIRONMENTS = {
+    "development",
+    "staging",
+    "production",
+}
+
+if APP_ENV not in VALID_ENVIRONMENTS:
+    raise ImproperlyConfigured(f"Ambiente de ejecucion no valido: {APP_ENV}")
+
+IS_DEVELOPMENT = APP_ENV == "development"
+IS_STAGING = APP_ENV == "staging"
+IS_PRODUCTION = APP_ENV == "production"
+
+
+# ============================================================
+# SEGURIDAD DJANGO
+# ============================================================
+
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY", "").strip()
+
+if not SECRET_KEY or SECRET_KEY == "REPLACE_WITH_YOUR_SECRET_KEY":
+    raise ImproperlyConfigured("DJANGO_SECRET_KEY no esta configurada correctamente.")
+
+DEBUG = IS_DEVELOPMENT and os.getenv("DJANGO_DEBUG", "false").strip().lower() == "true"
+
 ALLOWED_HOSTS = [
     host.strip()
-    for host in os.getenv("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",")
+    for host in os.getenv(
+        "DJANGO_ALLOWED_HOSTS",
+        "localhost,127.0.0.1",
+    ).split(",")
     if host.strip()
 ]
+# ============================================================
+# HTTPS Y PROXY INVERSO
+# ============================================================
 
+HTTPS_ENABLED = os.getenv("DJANGO_HTTPS_ENABLED", "false").strip().lower() == "true"
+
+TRUST_PROXY = os.getenv("DJANGO_TRUST_PROXY", "false").strip().lower() == "true"
+
+if TRUST_PROXY:
+    SECURE_PROXY_SSL_HEADER = (
+        "HTTP_X_FORWARDED_PROTO",
+        "https",
+    )
+
+SECURE_SSL_REDIRECT = HTTPS_ENABLED
+
+SESSION_COOKIE_SECURE = HTTPS_ENABLED
+
+CSRF_COOKIE_SECURE = HTTPS_ENABLED
+
+SECURE_CONTENT_TYPE_NOSNIFF = True
+
+SESSION_COOKIE_HTTPONLY = True
+
+X_FRAME_OPTIONS = "DENY"
+
+
+# ============================================================
+# DATOS DE DEMOSTRACION
+# ============================================================
+
+DEMO_SEED_ENABLED = (
+    APP_ENV in {"development", "staging"}
+    and os.getenv(
+        "DEMO_SEED_ENABLED",
+        "false",
+    )
+    .strip()
+    .lower()
+    == "true"
+)
 
 # Application definition
 
@@ -57,37 +125,6 @@ INSTALLED_APPS = [
     "apps.demo.apps.DemoConfig",
     "apps.dashboard.apps.DashboardConfig",
 ]
-
-# Habilitación explícita; el generador nunca se ejecuta durante el arranque.
-# DEMO_SEED_ENABLED = os.getenv("DEMO_SEED_ENABLED", "false").lower() == "true"
-
-# ============================================================
-# AMBIENTES Y DATOS DE DEMOSTRACIÓN
-# ============================================================
-# ============================================================
-# AMBIENTES Y DATOS DE DEMOSTRACIÓN
-# ============================================================
-
-APP_ENV = (
-    os.getenv(
-        "APP_ENV",
-        "production",
-    )
-    .strip()
-    .lower()
-)
-
-DEMO_SEED_ENABLED = (
-    APP_ENV in {"development", "staging"}
-    and os.getenv(
-        "DEMO_SEED_ENABLED",
-        "false",
-    )
-    .strip()
-    .lower()
-    == "true"
-)
-
 
 AUTH_USER_MODEL = "accounts.User"
 
@@ -172,14 +209,29 @@ USE_I18N = True
 USE_TZ = True
 
 
-# Static files (CSS, JavaScript, Images)
-# https://docs.djangoproject.com/en/6.1/howto/static-files/
+# ============================================================
+# ARCHIVOS ESTATICOS
+# ============================================================
 
-STATIC_URL = "static/"
+STATIC_URL = "/static/"
+
+STATIC_ROOT = Path(
+    os.getenv(
+        "DJANGO_STATIC_ROOT",
+        str(BASE_DIR / "staticfiles"),
+    )
+)
 
 
-# Email
-# https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
+# ============================================================
+# ALMACENAMIENTO PRIVADO DE DOCUMENTOS
+# ============================================================
+
+PRIVATE_ROOT = Path(os.getenv("DJANGO_PRIVATE_ROOT") or BASE_DIR / "private").resolve()
+
+COMPANY_DOCUMENT_ROOT = PRIVATE_ROOT / "company-documents"
+
+PROPERTY_DOCUMENT_ROOT = PRIVATE_ROOT / "property-documents"
 
 MAILERS = {
     "default": {
@@ -201,11 +253,34 @@ SIMPLE_JWT = {
     "ACCESS_TOKEN_LIFETIME": timedelta(minutes=30),
     "AUTH_HEADER_TYPES": ("Bearer",),
 }
+# ============================================================
+# CORS
+# ============================================================
+
 CORS_ALLOWED_ORIGINS = [
     origin.strip()
     for origin in os.getenv(
-        "CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173"
+        "CORS_ALLOWED_ORIGINS",
+        "http://localhost:5173,http://127.0.0.1:5173",
     ).split(",")
     if origin.strip()
 ]
-CORS_ALLOW_HEADERS = (*default_headers, "x-company-id")
+
+CORS_ALLOW_HEADERS = (
+    *default_headers,
+    "x-company-id",
+)
+
+
+# ============================================================
+# CSRF
+# ============================================================
+
+CSRF_TRUSTED_ORIGINS = [
+    origin.strip()
+    for origin in os.getenv(
+        "DJANGO_CSRF_TRUSTED_ORIGINS",
+        "",
+    ).split(",")
+    if origin.strip()
+]

@@ -15,10 +15,11 @@ let latest;
 
 export default function RdvUrbInputHarness({ Component = RdvMaskedInput, initial = "", date = false, ...props }) {
   const [value, setValue] = useState(initial);
+
   useLayoutEffect(() => {
     setExternal = setValue;
     latest = value;
-  });
+  }, [value]);
   return <form><Component ref={ref} id="capture" {...props} value={value} onChange={event => setValue(date ? event : event.target.value)}/></form>;
 }
 function mount(props) {
@@ -73,13 +74,76 @@ try {
   input(element, "9999999999999999");
   check(latest === "99999999999999.99" && element.checkValidity(), "Precisión monetaria máxima");
   input(element, "10000000000000000");
-  check(!element.checkValidity(), "Límite monetario nativo");
 
-  element = mount({ Component: RdvUrbPercentageInput, max: "25.50" });
-  check(ref.current === element, "Referencia del porcentaje llega al input");
-  input(element, "2550");
-  check(latest === "25.50" && element.value === "25.50 %" && element.checkValidity(), "Porcentaje automático");
-  input(element, "2551");
+  check(
+    latest === "99999999999999.99" &&
+    element.value === "$99,999,999,999,999.99" &&
+    element.checkValidity(),
+    "Rechaza importes superiores al límite monetario"
+  );
+
+  flushSync(() => setExternal("100000000000000.00"));
+
+check(
+  !element.checkValidity(),
+  "Un importe externo superior al máximo bloquea el formulario"
+);
+
+flushSync(() => setExternal("99999999999999.99"));
+
+check(
+  element.checkValidity(),
+  "Restaurar un importe válido recupera la validez"
+);
+
+element = mount({
+  Component: RdvUrbPercentageInput,
+  max: "25.50"
+});
+
+check(
+  ref.current === element,
+  "Referencia del porcentaje llega al input"
+);
+
+input(element, "2550");
+
+check(
+  latest === "25.50" &&
+  element.value === "25.50 %" &&
+  element.checkValidity(),
+  "Porcentaje automático"
+);
+
+input(element, "2551");
+
+check(
+  latest === "25.50" &&
+  element.value === "25.50 %" &&
+  element.checkValidity(),
+  "Rechaza porcentajes superiores al límite configurable"
+);
+
+flushSync(() => setExternal("25.51"));
+
+check(
+  !element.checkValidity(),
+  "Porcentaje externo superior al máximo bloquea el formulario"
+);
+
+flushSync(() => setExternal("25.50"));
+
+check(
+  element.checkValidity(),
+  "Restaurar porcentaje válido recupera la validez"
+);
+
+flushSync(() => setExternal("0.00"));
+
+check(
+  !element.checkValidity(),
+  "Porcentaje inferior al mínimo bloquea el formulario"
+);
   check(!element.checkValidity(), "Porcentaje respeta límite configurable");
 
   element = mount({ Component: RdvUrbDateInput, date: true, initial: "2024-02-29", min: "2024-01-01" });
