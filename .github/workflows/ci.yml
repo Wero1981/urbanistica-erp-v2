@@ -1,0 +1,227 @@
+name: Urbanistica ERP v2 - CI
+
+# ============================================================
+# EVENTOS
+# ============================================================
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+      - "feature/**"
+      - "fix/**"
+
+  pull_request:
+    branches:
+      - main
+      - develop
+
+  workflow_dispatch:
+
+# ============================================================
+# PERMISOS
+# ============================================================
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+# ============================================================
+# JOBS
+# ============================================================
+
+jobs:
+
+  # ==========================================================
+  # BACKEND - DJANGO + MARIADB
+  # ==========================================================
+
+  backend:
+
+    name: Backend - Django
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+
+    services:
+
+      mariadb:
+
+        image: mariadb:10.11
+
+        env:
+          MARIADB_ROOT_PASSWORD: ci_root_password
+          MARIADB_DATABASE: urbanistica_ci
+          MARIADB_USER: urbanistica_ci
+          MARIADB_PASSWORD: ci_database_password
+
+        ports:
+          - 3306:3306
+
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+
+    defaults:
+      run:
+        working-directory: backend
+
+    env:
+
+      APP_ENV: development
+      DEMO_SEED_ENABLED: "false"
+
+      DJANGO_SECRET_KEY: ci-only-not-for-production-secret-key
+      DJANGO_DEBUG: "false"
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+
+      DJANGO_HTTPS_ENABLED: "false"
+      DJANGO_TRUST_PROXY: "false"
+
+      DB_ENGINE: django.db.backends.mysql
+      DB_NAME: urbanistica_ci
+      DB_USER: urbanistica_ci
+      DB_PASSWORD: ci_database_password
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3306"
+
+    steps:
+
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+
+      - name: Instalar dependencias del sistema
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential \
+            default-libmysqlclient-dev \
+            pkg-config \
+            mariadb-client \
+            openssl
+
+      - name: Instalar dependencias Python
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt
+          python -m pip check
+
+      - name: Autorizar base de datos de pruebas
+        env:
+          MYSQL_PWD: ci_root_password
+        run: |
+          mariadb \
+            --protocol=TCP \
+            -h 127.0.0.1 \
+            -u root \
+            -e "GRANT ALL PRIVILEGES ON test_urbanistica_ci.* TO 'urbanistica_ci'@'%';"
+
+      - name: Validar configuracion Django
+        run: python manage.py check
+
+      - name: Verificar migraciones pendientes
+        run: python manage.py makemigrations --check --dry-run
+
+      - name: Ejecutar migraciones
+        run: python manage.py migrate --noinput
+
+      - name: Ejecutar pruebas Django
+        run: python manage.py test --noinput
+
+      - name: Recolectar archivos estaticos
+        run: python manage.py collectstatic --noinput
+
+  # ==========================================================
+  # FRONTEND - REACT + VITE
+  # ==========================================================
+
+  frontend:
+
+    name: Frontend - React
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    defaults:
+      run:
+        working-directory: frontend
+
+    env:
+      VITE_API_URL: /api
+
+    steps:
+
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Instalar dependencias
+        run: npm ci --no-audit --no-fund
+
+      - name: Validar ESLint
+        run: npm run lint -- --max-warnings=0
+
+      - name: Ejecutar pruebas
+        run: npm test
+
+      - name: Construir frontend
+        run: npm run build
+
+  # ==========================================================
+  # DOCKER - CONSTRUCCION DE IMAGENES
+  # ==========================================================
+
+  docker:
+
+    name: Docker - Build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+
+    needs:
+      - backend
+      - frontend
+
+    steps:
+
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Construir imagen backend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./backend
+          file: ./backend/Dockerfile
+          push: false
+          tags: urbanistica-backend:ci
+          cache-from: type=gha,scope=backend
+          cache-to: type=gha,mode=max,scope=backend
+
+      - name: Construir imagen frontend
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          file: ./frontend/Dockerfile
+          push: false
+          tags: urbanistica-frontend:ci
+          cache-from: type=gha,scope=frontend
+          cache-to: type=gha,mode=max,scope=frontend
