@@ -1,0 +1,16 @@
+name: urbanistica_dev
+
+services:
+
+  db:
+    environment:
+      MARIADB_DATABASE: urbanistica_dev
+
+  backend:
+    environment:
+      APP_ENV: development
+      DJANGO_DEBUG: "true"
+      DEMO_SEED_ENABLED: "true"
+      DJANGO_HTTPS_ENABLED: "false"
+      DJANGO_TRUST_PROXY: "false"
+      DB_NAME: urbanistica_dev

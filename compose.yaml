@@ -1,0 +1,164 @@
+name: urbanistica
+
+services:
+
+  # ==========================================
+  # BASE DE DATOS
+  # ==========================================
+
+  db:
+    image: mariadb:10.11
+
+    restart: unless-stopped
+
+    environment:
+      MARIADB_DATABASE: ${DB_NAME:?DB_NAME requerida}
+      MARIADB_USER: ${DB_USER:?DB_USER requerido}
+      MARIADB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerida}
+      MARIADB_ROOT_PASSWORD: ${MARIADB_ROOT_PASSWORD:?MARIADB_ROOT_PASSWORD requerida}
+
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+
+    volumes:
+      - mariadb_data:/var/lib/mysql
+
+    networks:
+      - internal
+
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
+
+
+  # ==========================================
+  # BACKEND - DJANGO + GUNICORN
+  # ==========================================
+
+  backend:
+    image: urbanistica-backend:local
+
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    environment:
+      APP_ENV: ${APP_ENV:-production}
+      DEMO_SEED_ENABLED: ${DEMO_SEED_ENABLED:-false}
+
+      DJANGO_SECRET_KEY: ${DJANGO_SECRET_KEY:?DJANGO_SECRET_KEY requerida}
+      DJANGO_DEBUG: ${DJANGO_DEBUG:-false}
+      DJANGO_ALLOWED_HOSTS: ${DJANGO_ALLOWED_HOSTS:-localhost,127.0.0.1}
+
+      DJANGO_HTTPS_ENABLED: ${DJANGO_HTTPS_ENABLED:-false}
+      DJANGO_TRUST_PROXY: ${DJANGO_TRUST_PROXY:-false}
+      DJANGO_CSRF_TRUSTED_ORIGINS: ${DJANGO_CSRF_TRUSTED_ORIGINS:-}
+
+      DJANGO_PRIVATE_ROOT: /app/private
+      DJANGO_STATIC_ROOT: /app/staticfiles
+
+      DB_ENGINE: django.db.backends.mysql
+      DB_NAME: ${DB_NAME:?DB_NAME requerida}
+      DB_USER: ${DB_USER:?DB_USER requerido}
+      DB_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD requerida}
+      DB_HOST: db
+      DB_PORT: "3306"
+
+      CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS:-}
+
+    volumes:
+      - private_data:/app/private
+      - static_data:/app/staticfiles
+
+    networks:
+      - web
+      - internal
+
+    depends_on:
+      db:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/admin/login/', timeout=5).close()"
+      interval: 15s
+      timeout: 10s
+      retries: 5
+      start_period: 30s
+
+
+  # ==========================================
+  # FRONTEND - REACT + NGINX
+  # ==========================================
+
+  frontend:
+    image: urbanistica-frontend:local
+
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+
+    restart: unless-stopped
+
+    ports:
+      - "127.0.0.1:${HTTP_PORT:-8080}:8080"
+
+    volumes:
+      - static_data:/app/staticfiles:ro
+
+    networks:
+      - web
+
+    depends_on:
+      backend:
+        condition: service_healthy
+
+    healthcheck:
+      test:
+        - CMD
+        - wget
+        - -q
+        - --spider
+        - http://127.0.0.1:8080/
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+
+# ==========================================
+# REDES
+# ==========================================
+
+networks:
+
+  web:
+    driver: bridge
+
+  internal:
+    driver: bridge
+    internal: true
+
+
+# ==========================================
+# ALMACENAMIENTO PERSISTENTE
+# ==========================================
+
+volumes:
+
+  mariadb_data:
+    driver: local
+
+  private_data:
+    driver: local
+
+  static_data:
+    driver: local
