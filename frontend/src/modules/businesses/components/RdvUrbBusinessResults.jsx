@@ -1,3 +1,5 @@
+import { HandCoins } from "lucide-react";
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 import RdvDataTable from "../../../shared/components/tables/RdvDataTable.jsx";
 import RdvUrbBusinessFinance from "./RdvUrbBusinessFinance.jsx";
@@ -34,7 +36,7 @@ export default function RdvUrbBusinessResults({company,id,canWrite,distributions
       />
       <section id="business-profits" tabIndex={-1} className="space-y-3">
         <div className="flex flex-wrap justify-between gap-3">
-          <h2 className="text-lg font-semibold">Repartos y pagos</h2>
+          <RdvSectionHeading icon={HandCoins}>Repartos y pagos</RdvSectionHeading>
           {canWrite && !financeMode && (
             <RdvButton onClick={() => open({ type: "distribution" })}>
               Registrar reparto

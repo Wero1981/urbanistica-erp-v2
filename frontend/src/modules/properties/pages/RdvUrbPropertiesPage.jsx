@@ -1,3 +1,4 @@
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 import RdvUrbWorkspace from "../../../shared/components/workspace/RdvUrbWorkspace.jsx";
 import RdvUrbPageHeader from "../../../shared/components/workspace/RdvUrbPageHeader.jsx";
 
@@ -40,10 +41,7 @@ export default function RdvUrbPropertiesPage() {
             aria-keyshortcuts={`Alt+${index + 1}`}
             className="flex flex-wrap items-center gap-3 border-b border-border px-3 py-2 hover:bg-primary-soft"
           >
-            <Icon className="size-5 text-primary" />
-            <h2 className="text-sm font-semibold">
-              {title} <kbd className="ml-2 text-xs font-normal text-slate-500">Alt+{index + 1}</kbd>
-            </h2>
+            <RdvSectionHeading icon={Icon} shortcut={`Alt+${index + 1}`}>{title}</RdvSectionHeading>
             <p className="text-text-muted">
               {description}
             </p>

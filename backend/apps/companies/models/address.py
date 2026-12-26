@@ -15,7 +15,7 @@ class CompanyAddress(models.Model):
 
     company = models.ForeignKey(
         "companies.Company",
-        on_delete=models.CASCADE,
+        on_delete=models.PROTECT,
         related_name="addresses",
     )
 

@@ -1,3 +1,4 @@
+import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 /** Administración de cuentas bancarias empresariales. */
 
 import { useState } from "react";
@@ -25,7 +26,7 @@ const RDV_URB_EMPTY_BANK_ACCOUNT = {
 
 
 export default function useRdvUrbBankAccounts(companyId, readOnly, onDirty) {
-    const { role } = useRdvUrbAuth();
+    const { role, user } = useRdvUrbAuth();
 
     const {
         records,
@@ -49,10 +50,7 @@ export default function useRdvUrbBankAccounts(companyId, readOnly, onDirty) {
     const [cardLastFour, setCardLastFour] = useState("");
     const [clearCard, setClearCard] = useState(false);
 
-    const canWrite = !readOnly && (
-        role === "administrador" ||
-        role === "capturista"
-    );
+    const canWrite = !readOnly && rdvUrbCanWrite(user.role, "datos");
 
     const canDelete = !readOnly && role === "administrador";
 

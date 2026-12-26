@@ -14,6 +14,7 @@ from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 
 from apps.properties.permissions import PropertyPermission
+from apps.accounts.permissions import module_levels
 from apps.companies.services.company_context import get_active_company
 from ..models import Business, Payment
 from ..serializers import (
@@ -55,6 +56,22 @@ class BusinessViewSet(
 ):
     permission_classes = (PropertyPermission,)
     serializer_class = BusinessSerializer
+
+    @property
+    def permission_module(self):
+        if self.action in {
+            "preview", "distributions", "payments", "receipt",
+            "finance_index", "movements", "financial_categories", "update_financial_category",
+            "financial_summary", "cancel_movement", "movement_receipt", "period_closes",
+        }:
+            return "finanzas"
+        return "negocios"
+
+    @action(detail=False, methods=["get"], url_path="finance-index")
+    def finance_index(self, request):
+        businesses = Business.objects.filter(company=get_active_company(request)).order_by("name", "pk")
+        return Response([{"id": row.pk, "name": row.name, "properties": [p.pk for p in row.properties.all()]}
+                         for row in businesses.prefetch_related("properties")])
 
     def get_queryset(self):
         qs = (
@@ -221,6 +238,7 @@ class BusinessViewSet(
         if not partner_id or not partner_id.isascii() or not partner_id.isdigit():
             raise ValidationError({"partner": "Indique el socio."})
         today = timezone.localdate()
+        finance = module_levels(request.user.role)["finanzas"] != "none"
         result = []
         for business in self.get_queryset():
             current = (
@@ -230,6 +248,10 @@ class BusinessViewSet(
                 .filter(Q(end_date__isnull=True) | Q(end_date__gte=today))
                 .first()
             )
+            if not finance:
+                result.append({"id": business.pk, "name": business.name,
+                               "percentage": str(current.percentage) if current else "0.00"})
+                continue
             allocations = [
                 a
                 for d in business.distributions.prefetch_related(

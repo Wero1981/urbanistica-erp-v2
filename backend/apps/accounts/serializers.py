@@ -5,7 +5,7 @@ from rest_framework import serializers
 from rest_framework.exceptions import AuthenticationFailed, PermissionDenied
 from rest_framework_simplejwt.tokens import AccessToken
 from .models import Role, User
-from .permissions import role_code
+from .permissions import module_levels, role_code
 
 
 class LoginSerializer(serializers.Serializer):
@@ -22,9 +22,14 @@ class LoginSerializer(serializers.Serializer):
 
 
 class RoleSerializer(serializers.ModelSerializer):
+    modules = serializers.SerializerMethodField()
+
+    def get_modules(self, role):
+        return module_levels(role)
+
     class Meta:
         model = Role
-        fields = ("code",)
+        fields = ("code", "modules")
 
 
 class CurrentUserSerializer(serializers.ModelSerializer):

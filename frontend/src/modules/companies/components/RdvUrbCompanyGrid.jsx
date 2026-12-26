@@ -19,6 +19,7 @@ import RdvUrbCompanyCard from "./RdvUrbCompanyCard.jsx";
 export default function RdvUrbCompanyGrid({
   companies,
   onSelect,
+  onAction,
   selecting,
 }) {
   return (
@@ -28,6 +29,7 @@ export default function RdvUrbCompanyGrid({
           key={company.id}
           company={company}
           onSelect={onSelect}
+          onAction={onAction}
           loading={selecting === company.id}
           disabled={selecting !== null}
         />

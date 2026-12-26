@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { useRdvUrbCompany } from "../../companies/index.js";
 import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
-import { rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
+import { rdvUrbCanAccess, rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 import useRdvCaptureShortcuts from "../../../core/navigation/hooks/useRdvCaptureShortcuts.js";
 import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 import RdvUrbWorkspace from "../../../shared/components/workspace/RdvUrbWorkspace.jsx";
@@ -14,15 +14,19 @@ import useRdvUrbBusinessMutation from "../hooks/useRdvUrbBusinessMutation.js";
 import { rdvUrbBusinessService as service } from "../services/rdvUrbBusinessService.js";
 import RdvUrbBusinessForm from "../components/RdvUrbBusinessForm.jsx";
 import RdvUrbBusinessSheet from "../components/RdvUrbBusinessSheet.jsx";
-export default function RdvUrbBusinessPage() {
+export default function RdvUrbBusinessPage({ financeOnly = false }) {
   const { activeCompany } = useRdvUrbCompany();
-  const { role } = useRdvUrbAuth();
+  const { user } = useRdvUrbAuth();
   const { id } = useParams();
-  const canWrite = rdvUrbCanWrite(role);
+  const canWrite = rdvUrbCanWrite(user.role, "negocios");
+  const finance = rdvUrbCanAccess(user.role, "finanzas");
+  const financeWrite = rdvUrbCanWrite(user.role, "finanzas");
+  if (financeOnly && !id) return <RdvUrbFinanceIndex companyId={activeCompany.id}/>;
   if (id)
     return (
       <RdvUrbBusinessDetail
-        key={`${activeCompany.id}-${id}`}
+        key={`${activeCompany.id}-${id}-${financeOnly}-${finance}-${canWrite}-${financeWrite}`}
+        financeOnly={financeOnly} finance={finance} financeWrite={financeWrite}
         company={activeCompany}
         id={id}
         canWrite={canWrite}
@@ -88,23 +92,44 @@ function RdvUrbBusinessList({ companyId, canWrite }) {
   </RdvUrbWorkspace>;
 }
 
-function RdvUrbBusinessDetail({ company, id, canWrite }) {
+function RdvUrbFinanceIndex({ companyId }) {
+  const query = useRdvUrbBusinessQuery(useCallback(() => service.financeIndex(companyId), [companyId]));
+  return <RdvUrbWorkspace contrast>
+    <div className="rdv-urb-compact overflow-auto p-4">
+      <h1 className="mb-3 text-lg font-semibold">Finanzas</h1>
+      {query.loading && <p role="status">Cargando negocios…</p>}
+      {query.error && <p role="alert">{query.error} <button onClick={query.reload}>Reintentar</button></p>}
+      {query.data?.length === 0 && <p>Sin negocios registrados.</p>}
+      <ul className="divide-y divide-border rounded-lg border border-border bg-surface">
+        {query.data?.map(row => <li key={row.id}>
+          <Link className="flex justify-between gap-2 p-3 text-primary hover:bg-primary-soft" to={`/finanzas/${row.id}`}>
+            <strong>{row.name}</strong><span>Ingresos y gastos</span>
+          </Link>
+        </li>)}
+      </ul>
+    </div>
+  </RdvUrbWorkspace>;
+}
+
+function RdvUrbBusinessDetail({ company, id, canWrite, financeOnly, finance, financeWrite }) {
   const [date,setDate]=useState(rdvUrbToday);
 
-  const [tab,setTab]=useState("general");
+  const [tab,setTab]=useState(financeOnly ? "income" : "general");
   const [message, setMessage] = useState("");
   const download = useRdvUrbBusinessMutation();
   const query = useRdvUrbBusinessQuery(
     useCallback(async () => {
       const [record, participations, distributions, totals, periods] = await Promise.all([
-        service.get(company.id, id),
-        service.participations(company.id, id),
-        service.distributions(company.id, id),
-        service.financialSummary(company.id,id),
-        service.periodCloses(company.id,id),
+        financeOnly ? service.financeIndex(company.id).then(rows => rows.find(row => String(row.id) === id))
+          : service.get(company.id, id),
+        financeOnly ? [] : service.participations(company.id, id),
+        finance ? service.distributions(company.id, id) : [],
+        finance ? service.financialSummary(company.id,id) : {},
+        finance ? service.periodCloses(company.id,id) : [],
       ]);
+      if (!record) throw new Error("Negocio no disponible.");
       return { record, participations, distributions, totals, periods };
-    }, [company.id, id]),
+    }, [company.id, id, finance, financeOnly]),
   );
   function rowSaved(participation) {
     setMessage("Registro guardado correctamente.");
@@ -126,12 +151,12 @@ function RdvUrbBusinessDetail({ company, id, canWrite }) {
       <section role="alert">
         <p>{query.error}</p>
         <RdvButton onClick={query.reload}>Reintentar</RdvButton>
-        <Link to="/negocios" className="ml-4 underline">
+        <Link to={financeOnly ? "/finanzas" : "/negocios"} className="ml-4 underline">
           Volver
         </Link>
       </section>
     );
   const { record, participations, distributions, totals, periods } = query.data;
   return <RdvUrbBusinessSheet syncing={query.loading} syncError={query.error} retry={()=>query.refresh()}
-    {...{company,id,record,participations,distributions,periods,totals,canWrite,tab,setTab,generalSaved,rowSaved,download,message,date,setDate}}/>;
+    {...{financeOnly,finance,financeWrite,company,id,record,participations,distributions,periods,totals,canWrite,tab,setTab,generalSaved,rowSaved,download,message,date,setDate}}/>;
 }

@@ -25,7 +25,7 @@ export default function RdvDataTable({
   return (
     <div className={compact ? "rdv-urb-list" : "overflow-hidden rounded-2xl border border-border bg-surface shadow-sm"} aria-busy={loading}>
       {toolbar && (
-        <div className="flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
+        <div className="rdv-table-toolbar flex flex-col gap-4 border-b border-border p-5 sm:flex-row sm:items-center sm:justify-between">
           {toolbar}
         </div>
       )}

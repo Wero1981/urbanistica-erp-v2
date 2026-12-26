@@ -3,7 +3,7 @@
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.accounts.permissions import HasGlobalRole
+from apps.accounts.permissions import ModulePermission
 from apps.companies.services.company_context import get_active_company
 
 from .serializers import DashboardPeriodSerializer
@@ -13,7 +13,8 @@ from .services.executive_summary import get_executive_summary
 class DashboardSummaryView(APIView):
     """Consulta los indicadores de la empresa activa."""
 
-    permission_classes = [HasGlobalRole]
+    permission_classes = [ModulePermission]
+    permission_module = "reportes"
 
     def get(self, request):
         company = get_active_company(request)

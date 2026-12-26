@@ -13,22 +13,23 @@ import { rdvUrbApiClient } from "../../../core/http/rdvUrbApiClient.js";
 
 /**
  *
- * Obtiene la lista de empresas activas disponibles para el usuario.
+ * Incluye empresas inactivas únicamente en el selector administrativo.
  *
- * @returns {Promise<{companies: Array}>} Un objeto con la lista de empresas activas.
+ * @returns {Promise<{companies: Array}>} Un objeto con la lista de empresas.
  * @throws {Error} Si ocurre un error en la petición o la respuesta es inválida.
  */
-export async function rdvUrbGetCompanies() {
+export async function rdvUrbGetCompanies({ includeInactive = false } = {}) {
   const companies = [];
   let page = 1;
   let next;
   do {
 
-    const { data } = await rdvUrbApiClient.get('/companies/', { params: { page } });
+    const params = includeInactive ? { page, include_inactive: true } : { page };
+    const { data } = await rdvUrbApiClient.get("/companies/", { params });
     const rows = Array.isArray(data) ? data : data.results;
 
     if (!Array.isArray(rows)) throw new Error('Respuesta de empresas inválida.');
-    companies.push(...rows.filter((company) => company.is_active !== false));
+    companies.push(...rows.filter((company) => includeInactive || company.is_active !== false));
     next = data.next;
     page += 1;
     if (next && page > 100) throw new Error('El catálogo excede el límite de páginas. Contacte al administrador.');
@@ -43,8 +44,8 @@ export async function rdvUrbGetCompanies() {
  * @returns {Promise<Object>} Un objeto con la información de la empresa.
  * @throws {Error} Si ocurre un error en la petición o la empresa no está disponible.
  */
-export async function rdvUrbGetCompany(id) {
-  const { data } = await rdvUrbApiClient.get(`/companies/${encodeURIComponent(id)}/`);
+export async function rdvUrbGetCompany(id, signal) {
+  const { data } = await rdvUrbApiClient.get(`/companies/${encodeURIComponent(id)}/`, { signal });
   if (data.id == null || String(data.id) !== String(id) || data.is_active === false) throw new Error('La empresa no está disponible.');
   return data;
 }
@@ -101,6 +102,21 @@ export async function rdvUrbUpdateCompany(id, payload) {
 
 export const rdvUrbCompanyService = {
   getCompanies: rdvUrbGetCompanies,
+  async deactivate(id) {
+    await rdvUrbApiClient.delete(`/companies/${encodeURIComponent(id)}/`);
+  },
+  async reactivate(id) {
+    const { data } = await rdvUrbApiClient.post(`/companies/${encodeURIComponent(id)}/reactivate/`);
+    return data;
+  },
+  async deletionPreview(id, signal) {
+    const { data } = await rdvUrbApiClient.get(`/companies/${encodeURIComponent(id)}/deletion-preview/`, { signal });
+    return data;
+  },
+  async deletePermanently(id, confirmation) {
+    const { data } = await rdvUrbApiClient.post(`/companies/${encodeURIComponent(id)}/permanent-delete/`, confirmation);
+    return data;
+  },
   getCompany: rdvUrbGetCompany,
   createCompany: rdvUrbCreateCompany,
   updateCompany: rdvUrbUpdateCompany,

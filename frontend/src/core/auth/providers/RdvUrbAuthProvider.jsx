@@ -15,7 +15,8 @@ export default function RdvUrbAuthProvider({ children }) {
       catch { rdvUrbSessionStore.clearSession(); }
       finally { if (active) setLoading(false); }
     }
-    restore();
+    // React puede desmontar y volver a montar el proveedor durante el arranque.
+    queueMicrotask(() => { if (active) restore(); });
     return () => { active = false; window.removeEventListener('session-expired', expire); };
   }, []);
   async function signIn(username, password) {
@@ -24,5 +25,9 @@ export default function RdvUrbAuthProvider({ children }) {
     finally { setLoading(false); }
   }
   function signOut() { rdvUrbSessionStore.clearSession(); setUser(null); }
-  return <RdvUrbAuthContext.Provider value={{ user, role: rdvUrbGetRole(user), isLoading, signIn, signOut }}>{children}</RdvUrbAuthContext.Provider>;
+  async function refreshUser() {
+    try { setUser(await rdvUrbAuthService.getCurrentUser()); }
+    catch { signOut(); }
+  }
+  return <RdvUrbAuthContext.Provider value={{ user, role: rdvUrbGetRole(user), isLoading, signIn, signOut, refreshUser }}>{children}</RdvUrbAuthContext.Provider>;
 }

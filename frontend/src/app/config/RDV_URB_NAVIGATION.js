@@ -1,22 +1,17 @@
 /**
  * Configuración central de navegación de Urbanística ERP V2.
  *
- * Los módulos se organizan en dos grupos:
- * - workspace: operaciones de la empresa activa.
- * - administration: administración global del ERP.
+ * Módulos del espacio de trabajo de la empresa activa.
  *
  * @module config/navigation
  */
 
 import {
-  LayoutDashboard,
   Building2,
   House,
   BriefcaseBusiness,
   Wallet,
   ChartNoAxesCombined,
-  Users,
-  ShieldCheck,
 } from "lucide-react";
 
 /**
@@ -31,13 +26,6 @@ import {
  * }>}
  */
 export const RDV_URB_NAVIGATION = [
-  {
-    key: "dashboard",
-    label: "Dashboard",
-    icon: LayoutDashboard,
-    group: "workspace",
-    description: "Resumen general de la empresa.",
-  },
   {
     key: "datos",
     label: "Datos",
@@ -72,19 +60,5 @@ export const RDV_URB_NAVIGATION = [
     icon: ChartNoAxesCombined,
     group: "workspace",
     description: "Indicadores, resultados y rentabilidad.",
-  },
-  {
-    key: "usuarios",
-    label: "Usuarios",
-    icon: Users,
-    group: "administration",
-    description: "Administración de usuarios del sistema.",
-  },
-  {
-    key: "roles",
-    label: "Roles globales",
-    icon: ShieldCheck,
-    group: "administration",
-    description: "Administración de roles y permisos globales.",
   },
 ];

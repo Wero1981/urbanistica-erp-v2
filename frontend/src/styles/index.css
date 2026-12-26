@@ -1,28 +1,54 @@
 @import "tailwindcss";
 
 @theme {
-  /* Marca */
-  --color-primary: #242b57;
-  --color-primary-hover: #1b2145;
-  --color-primary-soft: #eef0f7;
+  --text-compact: .8125rem;
 
-  --color-secondary: #4996c6;
-  --color-secondary-hover: #397da7;
-  --color-secondary-soft: #edf6fb;
+  /* Marca y navegación */
+  --color-sidebar: #202B49;
+  --color-topbar: var(--color-surface);
+  --spacing-topbar: 3.5rem;
+  --color-primary: #315A89;
+  --color-primary-hover: #26496F;
+  --color-primary-soft: #E8EFF7;
+
+  --color-secondary: #496C94;
+  --color-secondary-hover: var(--color-primary);
+  --color-secondary-soft: #F3F7FC;
+
+  /* Acciones sobre fondo oscuro */
+  --color-action-divider: #475569;
+  --color-action-disabled: #94A3B8;
+  --color-action-delete: #FCA5A5;
+  --color-action-deactivate: #FCD34D;
+  --color-action-reactivate: #6EE7B7;
 
   /* Superficies */
-  --color-background: #f5f7f9;
-  --color-surface: #ffffff;
+  --color-background: #F0F3F7;
+  --color-surface: #FFFFFF;
   --color-surface-muted: #f1f3f5;
 
   /* Texto */
-  --color-text: #1f2937;
-  --color-text-muted: #707f8f;
-  --color-text-inverse: #ffffff;
+  --color-text: #25334A;
+  --color-text-muted: #64748B;
+  --color-text-inverse: #FFFFFF;
 
   /* Bordes */
-  --color-border: #dce1e6;
+  --color-border: #CBD5E1;
   --color-border-strong: #b8c0c8;
+
+  /* Compatibilidad con los controles que usan las escalas de Tailwind. */
+  --color-slate-200: var(--color-border);
+  --color-slate-300: var(--color-border);
+  --color-slate-500: var(--color-text-muted);
+  --color-slate-600: var(--color-text-muted);
+  --color-slate-700: var(--color-text);
+  --color-slate-800: var(--color-text);
+  --color-slate-900: var(--color-text);
+  --color-blue-50: var(--color-secondary-soft);
+  --color-blue-100: var(--color-primary-soft);
+  --color-blue-600: var(--color-primary);
+  --color-blue-700: var(--color-primary);
+  --color-blue-800: var(--color-primary-hover);
 
   /* Estados */
   --color-success: #15803d;

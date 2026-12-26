@@ -3,7 +3,7 @@
  *
  * Permite registrar una empresa con información mínima.
  * Después del registro, establece la empresa como activa
- * y redirige al Dashboard.
+ * y redirige a la ficha de la empresa.
  */
 
 import { useState } from "react";
@@ -74,7 +74,7 @@ export default function RdvUrbCreateCompanyPage() {
 
       await selectCompany(company.id);
 
-      navigate("/dashboard", {
+      navigate("/datos", {
         replace: true,
       });
 

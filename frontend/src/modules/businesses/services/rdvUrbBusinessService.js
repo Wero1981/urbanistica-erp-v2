@@ -34,6 +34,9 @@ async listTypes(companyId) {
     return rows;
   },
 
+  async financeIndex(companyId) {
+    return (await rdvUrbApiClient.get("/businesses/finance-index/", { companyId })).data;
+  },
   async list(companyId, params) {
     const rows = [];
     let page = 1;

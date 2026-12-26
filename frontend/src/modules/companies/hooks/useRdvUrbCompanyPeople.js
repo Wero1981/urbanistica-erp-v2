@@ -12,7 +12,6 @@ export default function useRdvUrbCompanyPeople(companyId) {
     ...representatives.records.filter(row => row.pending).map(row => ({ ...row, kind: "representative" })),
   ];
   const [modal, setModal] = useState(null);
-  const [selected, setSelected] = useState(null);
 
   function collection(kind) {
     return kind === "partner" ? partners : representatives;
@@ -23,7 +22,6 @@ export default function useRdvUrbCompanyPeople(companyId) {
       const others = rows.filter(row => row.id !== id);
       return next ? [next, ...others] : others;
     });
-    if (kind === "representative") setSelected(next?.id ?? null);
   }
 
   function syncPerson(kind, previous, record) {
@@ -92,7 +90,7 @@ export default function useRdvUrbCompanyPeople(companyId) {
   }
 
   return {
-    partners, representatives, selected, setSelected, modal, setModal,
+    partners, representatives, modal, setModal,
     accept, remove, commit, dirty: pending.length > 0,
   };
 }

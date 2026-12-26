@@ -19,16 +19,20 @@ export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, acti
   const [expanded, setExpanded] = useState(null);
   const [deleting, setDeleting] = useState(null);
   const ref = useRef(null);
+  const [focused, setFocused] = useState(false);
   useEffect(() => { onBusy(saving || deleting !== null); }, [onBusy, saving, deleting]);
   function start(record) {
     setExpanded("draft");
     if (record) bank.edit(record);
     else bank.create();
   }
-  useEffect(() => { if (active) onEditing(showForm); }, [active, showForm, onEditing]);
+  useEffect(() => {
+    onEditing(showForm);
+    if (showForm) ref.current?.querySelector('input[name="bank_name"]')?.focus();
+  }, [showForm, onEditing]);
   useRdvCaptureShortcuts({
     scope: "company.accounts", busy: !active || saving || readOnly || deleting !== null,
-    onNew: canWrite && !showForm ? () => start() : undefined,
+    onNew: focused && canWrite && !showForm ? () => start() : undefined,
     onSave: showForm ? () => ref.current?.requestSubmit() : undefined,
     onCancel: showForm ? bank.reset : undefined,
   });
@@ -65,7 +69,9 @@ export default function RdvUrbCompanyBankAccountsForm({companyId, readOnly, acti
       </RdvUrbFormGrid>
     </td></tr>
   </>;
-  return <div className="flex h-full flex-col">
+  return <div className="flex flex-col" data-section="cuentas-bancarias" tabIndex={-1} role="group" aria-label="Cuentas bancarias"
+    onFocus={() => setFocused(true)}
+    onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setFocused(false); }}>
     <div className="flex flex-wrap items-center gap-2 p-2">
       {canWrite && <RdvUrbButton onClick={()=>start()} disabled={saving || showForm}>Agregar cuenta · Alt+N</RdvUrbButton>}
       {bank.loading && <span role="status">Cargando cuentas…</span>}

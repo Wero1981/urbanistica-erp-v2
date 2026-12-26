@@ -1,3 +1,5 @@
+import { UserRound, Files } from "lucide-react";
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { useRdvUrbCompany } from "../hooks/useRdvUrbCompany.js";
@@ -18,7 +20,7 @@ function RdvUrbPartnerRecord({ companyId, id, children }) {
   const [record, setRecord] = useState(null);
   const [error, setError] = useState("");
   const [attempt, setAttempt] = useState(0);
-  const { role } = useRdvUrbAuth();
+  const { user } = useRdvUrbAuth();
   useEffect(() => {
     let active = true;
     rdvUrbCompanyPartnerService.get(companyId, id).then((data) => { if (active) setRecord(data); }).catch((err) => { if (active) setError(rdvUrbApiError(err)); });
@@ -29,5 +31,5 @@ function RdvUrbPartnerRecord({ companyId, id, children }) {
   if (!record) return <p role="status">Cargando socio…</p>;
   const person = record.person;
   const fields = [["Tipo de persona", person.person_type === "moral" ? "Persona moral" : "Persona física"], ["RFC", person.rfc], ["CURP", person.curp], ["Correo", person.email], ["Teléfono", person.phone], ["Nacionalidad", person.nationality], ["Notas personales", person.notes], ["Aportación", record.contribution_amount], ["Ingreso", record.start_date], ["Salida", record.end_date], ["Notas", record.notes]];
-  return <main className="space-y-5"><header><p className="text-sm text-slate-500">Datos · Socios · Información</p><h1 className="text-2xl font-bold">{person.business_name || `${person.first_name} ${person.last_name}`}</h1><Link to="/datos" className="underline">Volver a Datos</Link></header><section id="partner-info" tabIndex={-1} className="rounded-2xl border bg-white p-5"><h2 className="mb-4 font-semibold">Información · Alt+1</h2><dl className="grid gap-4 md:grid-cols-3">{fields.map(([label, value]) => <div key={label}><dt className="text-sm text-slate-500">{label}</dt><dd className="break-words">{value ?? "—"}</dd></div>)}</dl></section><section id="partner-documents" tabIndex={-1}><h2 className="font-semibold">Documentos · Alt+2</h2><RdvUrbCompanyDocuments companyId={companyId} partnerId={record.id} readOnly={!rdvUrbCanWrite(role)} /></section><section id="partner-businesses" tabIndex={-1}>{children}</section></main>;
+  return <main className="space-y-5"><header><p className="text-sm text-slate-500">Datos · Socios · Información</p><h1 className="text-2xl font-bold">{person.business_name || `${person.first_name} ${person.last_name}`}</h1><Link to="/datos" className="underline">Volver a Datos</Link></header><section id="partner-info" tabIndex={-1} className="rounded-2xl border bg-white p-5"><RdvSectionHeading className="mb-4" icon={UserRound} shortcut="Alt+1">Información</RdvSectionHeading><dl className="grid gap-4 md:grid-cols-3">{fields.map(([label, value]) => <div key={label}><dt className="text-sm text-slate-500">{label}</dt><dd className="break-words">{value ?? "—"}</dd></div>)}</dl></section><section id="partner-documents" tabIndex={-1}><RdvSectionHeading icon={Files} shortcut="Alt+2">Documentos</RdvSectionHeading><RdvUrbCompanyDocuments companyId={companyId} partnerId={record.id} readOnly={!rdvUrbCanWrite(user.role, "datos")} /></section><section id="partner-businesses" tabIndex={-1}>{children}</section></main>;
 }

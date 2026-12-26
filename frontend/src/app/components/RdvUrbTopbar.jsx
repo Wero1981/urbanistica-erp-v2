@@ -2,14 +2,15 @@
  * Barra superior del ERP inmobiliario.
  */
 
-import { RDV_URB_ROLES } from "../../core/permissions/RDV_URB_ROLES.js";
-import { useNavigate } from "react-router-dom";
+import { RDV_URB_ROLES, rdvUrbCanAccess } from "../../core/permissions/RDV_URB_ROLES.js";
+import { NavLink, useNavigate } from "react-router-dom";
 
 import {
   Building2,
   ChevronDown,
   LogOut,
   Menu,
+  Settings,
   UserRound,
 } from "lucide-react";
 
@@ -45,8 +46,8 @@ export default function RdvUrbTopbar({ onMenuClick }) {
   }
 
   return (
-    <header className="sticky top-0 z-30 flex h-20 items-center justify-between gap-4 border-b border-border bg-surface px-5 lg:px-8">
-      <div className="flex min-w-0 items-center gap-4">
+    <header className="sticky top-0 z-30 flex h-topbar items-center justify-between gap-4 border-b border-border bg-topbar px-3 lg:px-5">
+      {onMenuClick ? <div className="flex min-w-0 items-center gap-4">
         <button
           type="button"
           onClick={onMenuClick}
@@ -64,7 +65,7 @@ export default function RdvUrbTopbar({ onMenuClick }) {
           <button
             type="button"
             onClick={handleChangeCompany}
-            className="mt-1 flex max-w-56 items-center gap-2 rounded-lg text-left text-sm font-semibold text-text hover:text-primary sm:max-w-80"
+            className="flex w-full max-w-56 items-center gap-2 rounded-lg text-left text-sm font-semibold text-text hover:text-primary sm:max-w-80"
             title="Cambiar empresa"
           >
             <Building2
@@ -84,11 +85,18 @@ export default function RdvUrbTopbar({ onMenuClick }) {
             />
           </button>
         </div>
-      </div>
+      </div> : <span className="truncate text-sm font-semibold text-text">Urbanística ERP V2</span>}
 
-      <div className="flex items-center gap-3 sm:gap-5">
+      <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+        {rdvUrbCanAccess(role, "administracion") && (
+          <NavLink to="/administracion" aria-label="Administración" title="Administración"
+            className="inline-flex items-center gap-2 rounded-lg p-2 text-sm font-semibold text-primary hover:bg-primary-soft aria-[current=page]:bg-primary-soft">
+            <Settings size={18} aria-hidden="true"/>
+            <span className="hidden md:inline">Administración</span>
+          </NavLink>
+        )}
         <div className="hidden text-right sm:block">
-          <p className="text-sm font-semibold text-text">
+          <p className="max-w-52 truncate text-sm font-semibold text-text">
             {user?.full_name ||
               [user?.first_name, user?.last_name]
                 .filter(Boolean)
@@ -101,7 +109,7 @@ export default function RdvUrbTopbar({ onMenuClick }) {
           </p>
         </div>
 
-        <div className="flex h-10 w-10 items-center justify-center rounded-full bg-primary-soft text-primary">
+        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary">
           <UserRound size={19} />
         </div>
 

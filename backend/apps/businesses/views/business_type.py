@@ -12,6 +12,7 @@ class BusinessTypeViewSet(viewsets.ReadOnlyModelViewSet):
     """Vista para el catalogo de tipos de negocios."""
 
     permission_classes = [PropertyPermission]
+    permission_module = "negocios"
     serializer_class = BusinessTypeSerializer
 
     queryset = BusinessType.objects.filter(

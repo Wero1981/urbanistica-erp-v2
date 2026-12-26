@@ -1,3 +1,4 @@
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 import { Fragment, useCallback, useState, useLayoutEffect, useRef } from "react";
 import { rdvUrbBusinessService as service } from "../services/rdvUrbBusinessService.js";
 import useRdvUrbBusinessQuery from "../hooks/useRdvUrbBusinessQuery.js";
@@ -11,7 +12,7 @@ import RdvUrbMovementDetails, { RdvUrbMovementToggle } from "./RdvUrbMovementDet
 import RdvUrbIconButton from "../../../shared/components/workspace/RdvUrbIconButton.jsx";
 import RdvUrbMonthGroup from "./RdvUrbMonthGroup.jsx";
 import { rdvUrbGroupMovements, rdvUrbFormatCents } from "../utils/rdvUrbGroupMovements.js";
-import { Pencil, Ban, Lock } from "lucide-react";
+import { Pencil, Ban, Lock, TrendingUp, TrendingDown } from "lucide-react";
 function rdvUrbCorrection(row) {
     const { date, category, description, amount, reference, payment_method, property, recurring } = row;
     return { date, category, description, amount, reference, payment_method, property, recurring, source: row.id };
@@ -148,7 +149,7 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
           </Fragment>;
     return <>
     <div className="flex flex-wrap items-center gap-3 px-3 py-1.5">
-      <h2 className="font-semibold">{label}</h2>
+      <RdvSectionHeading icon={income ? TrendingUp : TrendingDown} shortcut={income ? "Alt+3" : "Alt+4"}>{label}</RdvSectionHeading>
       {!showCatalog && movements.data && <span className="text-slate-600">
         {rows.length === allRows.length ? rows.length : rows.length + " de " + allRows.length} registros
       </span>}

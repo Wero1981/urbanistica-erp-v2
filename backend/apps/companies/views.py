@@ -1,11 +1,16 @@
 from pathlib import Path
 
+from django.db import IntegrityError, transaction
 from django.http import FileResponse
+from rest_framework import status
+from rest_framework.response import Response
 from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.accounts.permissions import HasGlobalRole, IsGlobalAdministrator, module_levels
 from apps.companies.services.company_context import get_active_company
+from apps.companies.services.company_deletion import build_plan, delete_company, DeletionConflict
 
 from .models import (
     Company,
@@ -29,13 +34,76 @@ from .serializers import (
 
 
 class CompanyViewSet(ModelViewSet):
-    queryset = Company.objects.filter(is_active=True).order_by("name", "id")
+    queryset = Company.objects.order_by("name", "id")
     serializer_class = CompanySerializer
     permission_classes = (CompanyPermission,)
+
+    def includes_inactive(self):
+        return self.action == "list" and self.request.query_params.get("include_inactive") == "true"
+
+    def get_permissions(self):
+        if self.includes_inactive():
+            return [IsGlobalAdministrator()]
+        if self.action in ("list", "retrieve"):
+            return [HasGlobalRole()]
+        return super().get_permissions()
+
+    def get_serializer(self, *args, **kwargs):
+        serializer = super().get_serializer(*args, **kwargs)
+        if self.action in ("list", "retrieve") and module_levels(self.request.user.role)["datos"] == "none":
+            # La selección de empresa solo necesita su identidad.
+            item = getattr(serializer, "child", serializer)
+            for field in set(item.fields) - {"id", "name", "trade_name", "is_active"}:
+                item.fields.pop(field)
+        return serializer
+
+    def get_queryset(self):
+        companies = super().get_queryset()
+        if self.includes_inactive() or self.action == "deletion_preview":
+            return companies
+        if self.action in ("reactivate", "permanent_delete"):
+            return companies.select_for_update()
+        if self.action in ("update", "partial_update", "destroy"):
+            companies = companies.select_for_update()
+        return companies.filter(is_active=True)
+
+    @transaction.atomic
+    def update(self, request, *args, **kwargs):
+        return super().update(request, *args, **kwargs)
+
+    @transaction.atomic
+    def destroy(self, request, *args, **kwargs):
+        return super().destroy(request, *args, **kwargs)
 
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=("is_active", "updated_at"))
+
+    @action(detail=True, methods=["post"], permission_classes=[IsGlobalAdministrator])
+    @transaction.atomic
+    def reactivate(self, request, pk=None):
+        company = self.get_object()
+        if company.is_active:
+            return Response({"detail": "La empresa ya está activa."}, status=status.HTTP_409_CONFLICT)
+        company.is_active = True
+        company.save(update_fields=("is_active", "updated_at"))
+        return Response(self.get_serializer(company).data)
+
+    @action(detail=True, methods=["get"], url_path="deletion-preview", permission_classes=[IsGlobalAdministrator])
+    def deletion_preview(self, request, pk=None):
+        summary, _, _ = build_plan(self.get_object(), request.user)
+        return Response(summary, headers={"Cache-Control": "no-store"})
+
+    @action(detail=True, methods=["post"], url_path="permanent-delete", permission_classes=[IsGlobalAdministrator])
+    def permanent_delete(self, request, pk=None):
+        try:
+            with transaction.atomic():
+                failures = delete_company(self.get_object(), request.user, request.data)
+        except IntegrityError as exc:
+            raise DeletionConflict("Hay registros vinculados a otros datos. No se eliminó la empresa.") from exc
+        if failures:
+            return Response({"warning": f"Empresa eliminada. Quedaron {len(failures)} archivos pendientes de limpieza."})
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class CompanyRelationViewSet(ModelViewSet):

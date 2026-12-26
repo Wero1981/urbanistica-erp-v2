@@ -1,3 +1,7 @@
+import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
+import { rdvUrbCanAccess } from "../../../core/permissions/RDV_URB_ROLES.js";
+import { FileText } from "lucide-react";
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 import { useCallback } from "react";
 import { Link } from "react-router-dom";
 import { rdvUrbPropertyService } from "../../properties/index.js";
@@ -10,8 +14,10 @@ import { rdvUrbBusinessService } from "../services/rdvUrbBusinessService.js";
 export default function RdvUrbBusinessForm({
   companyId, record, rows = [], editing, formRef, mutation, onSaved, onCancel,
 }) {
+  const { user } = useRdvUrbAuth();
+  const visible = rdvUrbCanAccess(user.role, "propiedades");
   const properties = useRdvUrbBusinessQuery(useCallback(
-    () => rdvUrbPropertyService.list(companyId), [companyId],
+    () => visible ? rdvUrbPropertyService.list(companyId) : Promise.resolve([]), [companyId, visible],
   ));
   const types = useRdvUrbBusinessTypes(companyId);
   const options = [...(types.data ?? [])];
@@ -28,7 +34,7 @@ export default function RdvUrbBusinessForm({
     const payload = { name: data.get("name").trim() };
     const type = Number(data.get("business_type"));
     if (type !== record?.business_type) payload.business_type = type;
-    if (record) {
+    if (record && visible) {
       payload.properties = [
         ...record.properties.filter(id => !names.has(id)),
         ...data.getAll("properties").map(Number),
@@ -38,6 +44,7 @@ export default function RdvUrbBusinessForm({
   }
 
   return <form ref={formRef} onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+    {editing && <RdvSectionHeading icon={FileText} shortcut={record ? "Alt+1" : undefined}>Información del negocio</RdvSectionHeading>}
     {editing && types.loading && <p role="status">Cargando tipos de negocio…</p>}
     {editing && types.error && <p role="alert">{types.error} <button type="button" onClick={types.reload}>Reintentar catálogo</button></p>}
     {properties.error && <p role="alert">{properties.error} <button type="button" onClick={properties.reload}>Reintentar inmuebles</button></p>}
@@ -51,7 +58,7 @@ export default function RdvUrbBusinessForm({
             <option value="">Seleccione un tipo</option>
             {options.map(type => <option key={type.id} value={type.id}>{type.name}</option>)}
           </select></td>
-          <td>{record ? <div className="grid max-h-64 gap-1 overflow-auto py-1">
+          <td>{!visible ? "Sin acceso" : record ? <div className="grid max-h-64 gap-1 overflow-auto py-1">
             {properties.loading && "Cargando inmuebles…"}
             {properties.data?.length === 0 && "Sin inmuebles disponibles"}
             {properties.data?.map(item => <label key={item.id} className="flex items-center gap-2">
@@ -63,7 +70,7 @@ export default function RdvUrbBusinessForm({
         {rows.map(row => <tr key={row.id}>
           <td>{row.name}</td>
           <td>{row.business_type_name ?? "Sin tipo asignado"}</td>
-          <td><div className="flex flex-wrap gap-2">{row.properties.length ? row.properties.map(id =>
+          <td><div className="flex flex-wrap gap-2">{!visible ? "Sin acceso" : row.properties.length ? row.properties.map(id =>
             <Link className="text-blue-700 underline" key={id} to={`/propiedades/inmuebles/${id}`}>
               {names.get(id) || "Inmueble #" + id}
             </Link>) : "Sin inmuebles"}</div></td>

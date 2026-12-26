@@ -21,7 +21,7 @@ class AuthenticationTests(APITestCase):
         self.client.credentials(HTTP_AUTHORIZATION=f"Bearer {response.data['access']}")
         response = self.client.get('/api/auth/me/')
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.data, {"id": self.user.pk, "username": "reader", "first_name": "", "last_name": "", "role": {"code": "consulta"}})
+        self.assertEqual(response.data, {"id": self.user.pk, "username": "reader", "first_name": "", "last_name": "", "role": {"code": "consulta", "modules": dict.fromkeys(("datos", "propiedades", "negocios", "finanzas", "reportes"), "read")}})
 
     def test_bad_missing_and_inactive_credentials(self):
         self.assertEqual(self.client.post('/api/auth/login/', {"username": "reader", "password": "wrong"}).status_code, 401)
@@ -105,3 +105,37 @@ class UserAdministrationTests(APITestCase):
         self.authenticate('administrador')
         for data in [{'role': 'owner'}, {'password': '123'}, {'role': None}]:
             self.assertEqual(self.client.patch(f'/api/users/{self.users["consulta"].pk}/', data, format='json').status_code, 400)
+
+    def test_module_permissions(self):
+        from apps.companies.models import Company
+        company = Company.objects.create(name="Prueba de permisos", rfc="ABC010101123")
+        url = "/api/auth/role-permissions/"
+        for code in ("capturista", "consulta"):
+            self.authenticate(code)
+            self.assertEqual(self.client.get(url).status_code, 403)
+            self.assertEqual(self.client.put(url, {}, format="json").status_code, 403)
+        self.authenticate("administrador")
+        defaults = self.client.get(url).data
+        self.assertEqual(set(defaults["administrador"].values()), {"write"})
+        self.assertEqual(set(defaults["capturista"].values()), {"write"})
+        self.assertEqual(set(defaults["consulta"].values()), {"read"})
+        self.assertEqual(self.client.put(url, defaults, format="json").status_code, 400)
+        defaults.pop("administrador")
+        defaults["consulta"].update(datos="none", negocios="none", propiedades="none", finanzas="write", reportes="none")
+        defaults["capturista"].update(datos="read", finanzas="none")
+        self.assertEqual(self.client.put(url, defaults, format="json").status_code, 200)
+        defaults["consulta"]["administracion"] = "write"
+        self.assertEqual(self.client.put(url, defaults, format="json").status_code, 400)
+        self.authenticate("consulta")
+        headers = {"HTTP_X_COMPANY_ID": str(company.pk)}
+        self.assertEqual(self.client.get("/api/auth/me/").data["role"]["modules"]["finanzas"], "write")
+        self.assertNotIn("rfc", self.client.get(f"/api/companies/{company.pk}/").data)
+        for path in ("company-partners", "properties/vehicles", "businesses", "dashboard/summary"):
+            self.assertEqual(self.client.get(f"/api/{path}/", **headers).status_code, 403, path)
+        self.assertEqual(self.client.get("/api/businesses/finance-index/", **headers).status_code, 200)
+        self.assertEqual(self.client.post("/api/businesses/999/movements/", {}, **headers).status_code, 404)
+        self.authenticate("capturista")
+        self.assertEqual(self.client.post("/api/companies/", {}).status_code, 403)
+        for path in ("finance-index", "999/distributions", "999/financial-summary", "999/movements"):
+            self.assertEqual(self.client.get(f"/api/businesses/{path}/", **headers).status_code, 403)
+        self.assertEqual(self.client.get("/api/businesses/", **headers).status_code, 200)

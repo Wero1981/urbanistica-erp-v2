@@ -1,3 +1,5 @@
+import { ChartColumn } from "lucide-react";
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 import { useCallback, useState } from "react";
 import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 import RdvDataTable from "../../../shared/components/tables/RdvDataTable.jsx";
@@ -29,7 +31,7 @@ export default function RdvUrbBusinessFinance({
   const field={values,onChange:setValues,disabled:busy};
   return (<section className="space-y-3">
     <div className="flex items-center gap-3">
-      <h2 className="font-semibold">Resultados del periodo</h2>
+      <RdvSectionHeading icon={ChartColumn}>Resultados del periodo</RdvSectionHeading>
       {canWrite && !mode && <>
         <RdvButton onClick={()=>{setValues({period_start:filters.from,period_end:filters.to});onModeChange("period");}}>Cerrar periodo</RdvButton>
         {filters.from && filters.to && Number(totals?.net)>0 && <RdvButton onClick={onDistribute}>Repartir utilidad del periodo</RdvButton>}

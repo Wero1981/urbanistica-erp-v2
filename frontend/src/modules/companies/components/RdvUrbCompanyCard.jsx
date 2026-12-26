@@ -9,6 +9,7 @@
 
 import { Building2, ArrowRight } from "lucide-react";
 
+import RdvUrbCompanyActionsMenu from "./RdvUrbCompanyActionsMenu.jsx";
 import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 
 /**
@@ -29,39 +30,45 @@ import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 export default function RdvUrbCompanyCard({
   company,
   onSelect,
+  onAction,
   loading = false,
   disabled = false,
 }) {
+  const active = company.is_active !== false;
   return (
     <article className="flex flex-col rounded-2xl border border-border bg-surface p-6 shadow-sm transition hover:border-primary hover:shadow-md">
 
       <div className="flex items-center justify-between">
         <Building2 size={30} className="text-primary" />
 
-        <span className="rounded-full bg-success-soft px-3 py-1 text-xs font-medium text-success">
-          Activa
-        </span>
+        <div className="flex items-center gap-2">
+          <span className={`rounded-full px-3 py-1 text-xs font-medium ${active
+            ? "bg-success-soft text-success" : "bg-surface-muted text-text-muted"}`}>
+            {active ? "Activa" : "Inactiva"}
+          </span>
+          {onAction && <RdvUrbCompanyActionsMenu company={company} disabled={disabled} onAction={onAction}/>}
+        </div>
       </div>
 
-      <h3 className="mt-6 text-lg font-semibold text-text">
+      <h3 className="mt-6 text-sm font-semibold text-text">
         {company.trade_name || company.name}
       </h3>
 
       {company.trade_name && (
-        <p className="mt-1 text-sm text-text-muted">
+        <p className="mt-1 text-text-muted">
           {company.name}
         </p>
       )}
 
-      <p className="mt-3 text-sm text-text-muted">
+      {Object.hasOwn(company, "rfc") && <p className="mt-3 text-text-muted">
         RFC: {company.rfc || "Pendiente de captura"}
-      </p>
+      </p>}
 
       <div className="mt-auto pt-6">
         <RdvButton
           type="button"
           className="w-full"
-          disabled={disabled}
+          disabled={disabled || !active}
           onClick={() => onSelect(company.id)}
         >
           {loading ? "Ingresando..." : "Ingresar"}

@@ -1,4 +1,7 @@
-import { UserPlus, Pencil } from "lucide-react";
+import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
+import { rdvUrbCanAccess, rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
+import { UserPlus, Pencil, Users } from "lucide-react";
 import { useCallback, useState, useRef, useLayoutEffect } from "react";
 import { Link } from "react-router-dom";
 import { RdvUrbCompanyPeopleForm, rdvUrbCompanyPartnerService } from "../../companies/index.js";
@@ -19,8 +22,11 @@ export default function RdvUrbParticipations({
   companyId,id,canWrite,rows,draft,setDraft,edit,create,cancel,mutation,saved,formRef,
   download,distributions,selecting,setSelecting,date,setDate,revision,lastSaved,
 }){
-  const partners=useRdvUrbBusinessQuery(useCallback(()=>canWrite?
-    rdvUrbCompanyPartnerService.list(companyId):Promise.resolve([]),[companyId,canWrite]));
+  const { user } = useRdvUrbAuth();
+  const visible = rdvUrbCanAccess(user.role, "datos");
+  const register = rdvUrbCanWrite(user.role, "datos");
+  const partners=useRdvUrbBusinessQuery(useCallback(()=>canWrite && visible?
+    rdvUrbCompanyPartnerService.list(companyId):Promise.resolve([]),[companyId,canWrite,visible]));
   const percentage = useRef(null);
   const focusPercentage = useRef(false);
   useLayoutEffect(()=>{
@@ -54,11 +60,11 @@ export default function RdvUrbParticipations({
   const editor = draft && <RdvUrbEditableRow key={closing??"new"} onCancel={cancel}>
             <td>{closing?draft.partner_name:<div className="flex min-w-48 flex-1 items-center gap-1">
               <RdvUrbCombobox label="Socio" options={options} value={draft.partner} onChange={change("partner")}
-                createLabel="＋ Registrar socio" onCreate={()=>setSelecting(true)}/>
-              <button type="button" title="Registrar socio" aria-label="Registrar socio"
+                createLabel="＋ Registrar socio" onCreate={register ? ()=>setSelecting(true) : undefined}/>
+              {register && <button type="button" title="Registrar socio" aria-label="Registrar socio"
                 className="shrink-0 rounded border border-border text-primary" onClick={()=>setSelecting(true)}>
                 <UserPlus size={16}/>
-              </button>
+              </button>}
             </div>}</td>
             <td>{closing?draft.percentage:<RdvUrbPercentageInput ref={percentage} value={draft.percentage??""} onChange={e=>change("percentage")(e.target.value)}/>}</td>
             <td>{closing?rdvUrbDisplayDate(draft.start_date):<RdvUrbDateInput required label="Desde" value={draft.start_date} onChange={change("start_date")}/>}</td>
@@ -69,8 +75,8 @@ export default function RdvUrbParticipations({
   return <>
     {selecting && <RdvUrbCompanyPeopleForm kind="partner" companyId={companyId} onCancel={()=>setSelecting(false)} onCreated={selectCreated}/>}
     <div className="flex flex-wrap items-center gap-3 px-3 py-2">
-      <h2 className="font-semibold">Participaciones</h2>
-      {canWrite && <RdvUrbButton disabled={Boolean(draft) || mutation.busy} onClick={()=>create("partners")}>
+      <RdvSectionHeading icon={Users} shortcut="Alt+2">Participaciones</RdvSectionHeading>
+      {visible && canWrite && <RdvUrbButton disabled={Boolean(draft) || mutation.busy} onClick={()=>create("partners")}>
         ＋ Nueva participación · Alt+N / Alt+P
       </RdvUrbButton>}
       <label>Fecha de consulta <RdvUrbDateInput label="Fecha de consulta" value={date} onChange={setDate} required/></label>
@@ -89,7 +95,7 @@ export default function RdvUrbParticipations({
             if(row.id===closing)return editor;
             const status=date?rdvUrbStatus(row,date):"—";
             return <tr key={row.id} data-saved={row.id===lastSaved}>
-              <td><Link className="hover:underline" to={"/datos/socios/"+row.partner}>{row.partner_name}</Link></td>
+              <td>{visible ? <Link className="hover:underline" to={"/datos/socios/"+row.partner}>{row.partner_name}</Link> : row.partner_name}</td>
               <td>{Number(row.percentage)}%</td>
               <td>{rdvUrbDisplayDate(row.start_date)}</td>
               <td>{rdvUrbDisplayDate(row.end_date)||"Sin término"}</td>

@@ -56,3 +56,16 @@ class User(AbstractUser):
 
     def __str__(self):
         return self.get_full_name() or self.username
+
+
+class RoleModulePermission(models.Model):
+    """Los roles conservan su nivel original mientras no se configure el módulo."""
+
+    MODULES = ("datos", "propiedades", "negocios", "finanzas", "reportes")
+    LEVELS = ("none", "read", "write")
+    role = models.ForeignKey(Role, on_delete=models.CASCADE, related_name="module_permissions")
+    module = models.CharField(max_length=20, choices=[(key, key) for key in MODULES])
+    level = models.CharField(max_length=10, choices=[(key, key) for key in LEVELS])
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["role", "module"], name="unique_role_module")]

@@ -1,3 +1,5 @@
+import { MapPin } from "lucide-react";
+import RdvSectionHeading from "../../../../../shared/components/ui/RdvSectionHeading.jsx";
 /** Campos del domicilio empresarial, guardados junto a los datos generales. */
 import { RdvUrbPostalCodeSelector } from "../../../../locations/index.js";
 import RdvFormField from "../../../../../shared/components/ui/RdvFormField.jsx";
@@ -8,9 +10,9 @@ export default function RdvUrbCompanyAddressFields({ value, onChange, disabled }
   function change(event) {
     onChange({ ...value, [event.target.name]: event.target.value });
   }
-  return <fieldset disabled={disabled} className="min-w-0 rounded-xl border border-slate-200 p-4">
-    <legend className="px-1 font-semibold">Domicilio empresarial</legend>
-    <div className="rdv-urb-grid [--field-width:12rem]">
+  return <fieldset disabled={disabled} className="min-w-0 border-b border-border p-2">
+    <RdvSectionHeading as="legend" icon={MapPin}>Domicilio empresarial</RdvSectionHeading>
+    <div className="rdv-urb-grid rdv-urb-company-address">
       <RdvUrbPostalCodeSelector value={value} onChange={onChange} disabled={disabled} />
       <RdvFormField id="address-street" label="Calle" required>
         <RdvInput id="address-street" name="street" maxLength={200} value={value.street} onChange={change} disabled={disabled} required />
@@ -26,7 +28,7 @@ export default function RdvUrbCompanyAddressFields({ value, onChange, disabled }
       </RdvFormField>
       <div className="col-span-full">
         <RdvFormField id="address-references" label="Referencias">
-          <RdvTextarea id="address-references" name="references" value={value.references} onChange={change} disabled={disabled} rows={1} />
+          <RdvTextarea id="address-references" name="references" value={value.references} onChange={change} disabled={disabled} rows={5} />
         </RdvFormField>
       </div>
     </div>

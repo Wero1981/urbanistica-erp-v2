@@ -11,10 +11,10 @@ import useRdvUrbPropertyRecord from "../hooks/useRdvUrbPropertyRecord.js";
 export default function RdvUrbPropertyFormPage({ category = "property", readOnly = false, children }) {
   const { activeCompany } = useRdvUrbCompany();
   const { id } = useParams();
-  const { role } = useRdvUrbAuth();
+  const { user } = useRdvUrbAuth();
   const base = `/propiedades/${category === "vehicle" ? "vehiculos" : "inmuebles"}`;
-  if (!readOnly && !rdvUrbCanWrite(role)) return <Navigate to={base} replace />;
-  return <RdvUrbPropertyRecordScreen key={`${activeCompany?.id}-${category}-${id ?? "new"}-${readOnly}`} companyId={activeCompany?.id} id={id} category={category} readOnly={readOnly} canWrite={rdvUrbCanWrite(role)} base={base}>{children}</RdvUrbPropertyRecordScreen>;
+  if (!readOnly && !rdvUrbCanWrite(user.role, "propiedades")) return <Navigate to={base} replace />;
+  return <RdvUrbPropertyRecordScreen key={`${activeCompany?.id}-${category}-${id ?? "new"}-${readOnly}`} companyId={activeCompany?.id} id={id} category={category} readOnly={readOnly} canWrite={rdvUrbCanWrite(user.role, "propiedades")} base={base}>{children}</RdvUrbPropertyRecordScreen>;
 }
 
 function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrite, base, children }) {
@@ -35,7 +35,7 @@ function RdvUrbPropertyRecordScreen({ companyId, id, category, readOnly, canWrit
     <button type="button" onClick={retry} className="rounded-xl border px-4 py-2">Reintentar</button>
     <Link to={base} className="ml-4 underline">Volver al listado</Link>
   </section>;
-  return <RdvUrbWorkspace>
+  return <RdvUrbWorkspace contrast>
     <RdvUrbPageHeader
       title={readOnly ? record?.asset?.name || `Información del ${label}` : `${id ? "Editar" : "Nuevo"} ${label}`}
       description={record?.asset?.code}

@@ -5,21 +5,22 @@
  * de empresas en Urbanística ERP V2.
  */
 
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 
 import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
 import { useRdvUrbCompany } from "../hooks/useRdvUrbCompany.js";
 
 import { rdvUrbApiError } from "../../../core/http/rdvUrbApiClient.js";
-import { RDV_URB_ROLES } from "../../../core/permissions/RDV_URB_ROLES.js";
+import { RDV_URB_ROLES, rdvUrbCanWrite } from "../../../core/permissions/RDV_URB_ROLES.js";
 
 import useRdvUrbCompanies from "../hooks/useRdvUrbCompanies.js";
 
 import RdvUrbCompanyGrid from "../components/RdvUrbCompanyGrid.jsx";
 import RdvUrbCompanySearch from "../components/RdvUrbCompanySearch.jsx";
-
 import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
+
+
 
 /**
  * Coordina el selector de empresas.
@@ -29,8 +30,9 @@ import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 export default function RdvUrbSelectCompanyPage() {
   const navigate = useNavigate();
 
-  const { role, signOut } = useRdvUrbAuth();
-  const { selectCompany, clearCompany } = useRdvUrbCompany();
+  const { role, user } = useRdvUrbAuth();
+  const canManage = role === "administrador";
+  const { selectCompany } = useRdvUrbCompany();
 
   const {
     companies,
@@ -40,65 +42,58 @@ export default function RdvUrbSelectCompanyPage() {
     search,
     setSearch,
     retry,
-  } = useRdvUrbCompanies();
+    applyAction,
+    deletionNotice,
+  } = useRdvUrbCompanies(canManage);
 
   const [selecting, setSelecting] = useState(null);
   const [selectionError, setSelectionError] = useState("");
 
-  const canCreate = ["administrador", "capturista"].includes(role);
+  const pendingSelection = useRef(null);
+
+  // Una respuesta tardía no debe cambiar la empresa ni la ruta al salir del selector.
+  useLayoutEffect(() => () => pendingSelection.current?.abort(), []);
+
+  const canCreate = rdvUrbCanWrite(user.role, "datos");
 
   /**
-   * Selecciona una empresa y abre su Dashboard.
+   * Selecciona una empresa y abre su ficha.
    *
    * @param {number|string} id - Identificador de la empresa.
    * @returns {Promise<void>}
    */
   async function handleSelect(id) {
+    pendingSelection.current?.abort();
+    const request = new AbortController();
+    pendingSelection.current = request;
     setSelecting(id);
     setSelectionError("");
 
     try {
-      await selectCompany(id);
-      navigate("/dashboard", { replace: true });
+      await selectCompany(id, request.signal);
+      if (request.signal.aborted) return;
+      navigate("/datos", { replace: true });
     } catch (err) {
-      setSelectionError(rdvUrbApiError(err));
+      if (!request.signal.aborted) setSelectionError(rdvUrbApiError(err));
     } finally {
-      setSelecting(null);
+      if (!request.signal.aborted) {
+        pendingSelection.current = null;
+        setSelecting(null);
+      }
     }
   }
 
-  /**
-   * Cierra la sesión actual.
-   *
-   * @returns {void}
-   */
-  function handleLogout() {
-    clearCompany();
-    signOut();
-    navigate("/login", { replace: true });
-  }
-
   return (
-    <main className="min-h-screen bg-background px-5 py-12 sm:px-8">
+    <main className="bg-background text-compact px-5 py-8 sm:px-8">
       <div className="mx-auto max-w-6xl">
 
-        <header className="mb-12 flex items-center justify-between">
-          <h1 className="text-xl font-semibold">
-            Urbanística ERP V2
-          </h1>
-
-          <RdvButton variant="ghost" onClick={handleLogout}>
-            Cerrar sesión
-          </RdvButton>
-        </header>
-
-        <p className="mb-3 text-sm text-primary">
+        <p className="mb-3 text-xs text-primary">
           Rol global: {RDV_URB_ROLES[role] || role}
         </p>
 
-        <h2 className="mb-4 text-3xl font-semibold">
+        <h1 className="mb-4 text-lg font-semibold">
           Seleccione su espacio de trabajo
-        </h2>
+        </h1>
 
         <RdvUrbCompanySearch
           value={search}
@@ -106,6 +101,11 @@ export default function RdvUrbSelectCompanyPage() {
           canCreate={canCreate}
           onCreate={() => navigate("/crear-empresa")}
         />
+
+        {deletionNotice && <p role={deletionNotice.warning ? "alert" : "status"}
+          className={`mb-4 rounded-lg p-3 ${deletionNotice.warning ? "bg-warning-soft text-warning" : "bg-success-soft text-success"}`}>
+          {deletionNotice.message}
+        </p>}
 
         {(error || selectionError) && (
           <div role="alert" className="mb-6 rounded-xl bg-danger-soft p-4 text-danger">
@@ -135,6 +135,7 @@ export default function RdvUrbSelectCompanyPage() {
               <RdvUrbCompanyGrid
                 companies={filteredCompanies}
                 onSelect={handleSelect}
+                onAction={canManage ? applyAction : undefined}
                 selecting={selecting}
               />
             )}

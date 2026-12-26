@@ -1,3 +1,5 @@
+import { Receipt } from "lucide-react";
+import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.jsx";
 /** Pagos del inmueble; Vehículos conserva su captura temporal. */
 import RdvUrbField from "../../../shared/components/workspace/RdvUrbField.jsx";
 import RdvUrbPropertyAttachment from "./RdvUrbPropertyAttachment.jsx";
@@ -12,7 +14,7 @@ export default function RdvUrbPropertyPayments({ payments, onChange, readOnly, d
     {!persistent && !readOnly && <p className="text-sm text-amber-700">Los pagos se pueden preparar y sumar, pero todavía no se pueden guardar. La captura es temporal.</p>}
     {payments.length === 0 && <p className="text-sm text-slate-500">{readOnly ? "No hay información de pagos disponible." : "Agregue los pagos de la adquisición."}</p>}
     {payments.map((payment, index) => <fieldset key={payment.id} disabled={disabled} className="min-w-0 space-y-2 border-b border-border py-2">
-      <legend className="px-1 font-medium">Pago {index + 1}</legend>
+      <RdvSectionHeading as="legend" icon={Receipt}>Pago {index + 1}</RdvSectionHeading>
       <div className="rdv-urb-grid">
         <RdvUrbField name={`method-${payment.id}`} label="Método" value={payment.method} onChange={(value) => update(payment.id, "method", value)} readOnly={readOnly} required options={[
           { value: "", label: "Seleccione un método" }, { value: "cash", label: "Efectivo" }, { value: "transfer", label: "Transferencia" }, { value: "check", label: "Cheque" }, { value: "card", label: "Tarjeta" },

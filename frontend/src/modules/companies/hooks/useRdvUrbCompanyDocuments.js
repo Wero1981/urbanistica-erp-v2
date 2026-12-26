@@ -8,7 +8,7 @@ import { rdvUrbCompanyDocumentService } from "../services/rdvUrbCompanyDataServi
 import { rdvUrbCommitCompanyDocuments } from "../utils/rdvUrbCommitCompanyDocuments.js";
 
 export default function useRdvUrbCompanyDocuments(companyId, representativeId, readOnly, deferred = false, partnerId = null, initialFiles = []) {
-  const { role } = useRdvUrbAuth();
+  const { user, role } = useRdvUrbAuth();
   const { records, setRecords, loading, error, setError, reload } = useRdvUrbCompanyRecords(companyId, rdvUrbCompanyDocumentService);
   const [busy, setBusy] = useState(false);
   const [pending, setPending] = useState(initialFiles);
@@ -37,7 +37,7 @@ export default function useRdvUrbCompanyDocuments(companyId, representativeId, r
     });
   }
 
-  const canWrite = !readOnly && rdvUrbCanWrite(role);
+  const canWrite = !readOnly && rdvUrbCanWrite(user.role, "datos");
   const documents = records.filter((record) => (record.representative ?? null) === representativeId && (record.partner ?? null) === partnerId);
 
   async function upload(file, type, title) {

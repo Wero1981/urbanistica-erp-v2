@@ -15,8 +15,9 @@ export default function RdvUrbCompanyProvider({ children }) {
     restore();
     return () => { active = false; };
   }, []);
-  async function selectCompany(id) {
-    const company = await rdvUrbGetCompany(id);
+  async function selectCompany(id, signal) {
+    const company = await rdvUrbGetCompany(id, signal);
+    signal?.throwIfAborted();
     sessionStorage.setItem(RDV_URB_COMPANY_STORAGE_KEY, String(company.id)); setCompany(company);
   }
   function clearCompany() { sessionStorage.removeItem(RDV_URB_COMPANY_STORAGE_KEY); setCompany(null); }

@@ -1,3 +1,5 @@
+import { UserRound, Scale } from "lucide-react";
+import RdvSectionHeading from "../../../../../shared/components/ui/RdvSectionHeading.jsx";
 import RdvUrbField from "../../../../../shared/components/workspace/RdvUrbField.jsx";
 import useRdvCaptureShortcuts from "../../../../../core/navigation/hooks/useRdvCaptureShortcuts.js";
 import RdvFormField from "../../../../../shared/components/ui/RdvFormField.jsx";
@@ -31,7 +33,7 @@ export default function RdvUrbCompanyPeopleForm({ companyId, kind, record, onCan
 
   return <RdvUrbDrawer label={title} onCancel={cancel}>
     <form ref={ref} onSubmit={save} className="flex h-full min-h-0 flex-col gap-2">
-      <h2 className="text-base font-semibold">{title}</h2>
+      <RdvSectionHeading icon={partner ? UserRound : Scale}>{title}</RdvSectionHeading>
       {error && <p role="alert" className="text-danger">{error}</p>}
       <div className="min-h-0 flex-1 space-y-3 overflow-auto p-1">
         {!readOnly && !onCreated && <p className="text-xs text-text-muted">

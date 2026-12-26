@@ -14,7 +14,7 @@ export default function RdvPageHeader({
   return (
     <header className={compact ? "flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border px-3 py-1.5" : "flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"}>
       <div className="min-w-0">
-        <h1 className={compact ? "flex items-center gap-2 text-base font-semibold" : "text-2xl font-semibold tracking-tight text-text"}>
+        <h1 className={compact ? "flex items-center gap-2 text-base font-semibold" : "text-xl font-semibold text-text"}>
           {title}
         </h1>
 

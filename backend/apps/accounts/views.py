@@ -1,10 +1,12 @@
+from django.db import transaction
+from rest_framework.exceptions import ValidationError
 from rest_framework.generics import GenericAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from .models import User
-from .permissions import HasGlobalRole, IsGlobalAdministrator
+from .models import Role, RoleModulePermission, User
+from .permissions import HasGlobalRole, IsGlobalAdministrator, module_levels
 from .serializers import LoginSerializer, CurrentUserSerializer, UserSerializer
 
 
@@ -40,3 +42,29 @@ class UserViewSet(ModelViewSet):
     def perform_destroy(self, instance):
         instance.is_active = False
         instance.save(update_fields=("is_active",))
+
+
+class RolePermissionsView(GenericAPIView):
+    permission_classes = (IsGlobalAdministrator,)
+
+    def get(self, request):
+        return Response({role.code: module_levels(role) for role in Role.objects.prefetch_related(
+            "module_permissions").filter(code__in=dict(Role.ROLE_CHOICES))})
+
+    @transaction.atomic
+    def put(self, request):
+        data = request.data
+        editable = {Role.CAPTURISTA, Role.CONSULTA}
+        if not isinstance(data, dict) or set(data) != editable:
+            raise ValidationError({"detail": "Solo puede configurar Capturista y Consulta."})
+        for levels in data.values():
+            if (not isinstance(levels, dict) or set(levels) != set(RoleModulePermission.MODULES)
+                    or any(value not in RoleModulePermission.LEVELS for value in levels.values())):
+                raise ValidationError({"detail": "Revise los módulos y niveles de acceso."})
+        roles = list(Role.objects.select_for_update().filter(code__in=editable).order_by("pk"))
+        if len(roles) != len(editable):
+            raise ValidationError({"detail": "Faltan roles globales en el sistema."})
+        for role in roles:
+            for module, level in data[role.code].items():
+                RoleModulePermission.objects.update_or_create(role=role, module=module, defaults={"level": level})
+        return self.get(request)

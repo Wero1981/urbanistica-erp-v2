@@ -1,3 +1,5 @@
+import { Building2 } from "lucide-react";
+import RdvSectionHeading from "../../../../../shared/components/ui/RdvSectionHeading.jsx";
 /**
  * Vista de consulta de información general empresarial.
  *
@@ -20,10 +22,8 @@ export default function RdvUrbCompanyGeneralView({ company }) {
       : "Persona moral";
 
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-6">
-      <h2 className="text-lg font-semibold text-slate-900">
-        Información general
-      </h2>
+    <section className="border-b border-border p-3">
+      <RdvSectionHeading icon={Building2} shortcut="Alt+1">Información general y fiscal</RdvSectionHeading>
 
       <dl className="rdv-urb-grid mt-2">
         <RdvDataField

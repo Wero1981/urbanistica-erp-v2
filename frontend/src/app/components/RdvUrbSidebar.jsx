@@ -47,7 +47,7 @@ function RdvUrbNavigationGroup({
             <p
                 className={`
                     px-3 py-3 text-xs font-semibold
-                    text-text-muted
+                    text-border
                     ${isCollapsed ? "lg:hidden" : ""}
                 `}
             >
@@ -67,7 +67,7 @@ function RdvUrbNavigationGroup({
                         className={({ isActive }) =>
                             [
                                 "flex items-center gap-3",
-                                "rounded-xl px-3 py-3",
+                                "rounded-lg px-3 py-2.5",
                                 "text-sm font-medium",
                                 "transition-colors",
 
@@ -76,8 +76,8 @@ function RdvUrbNavigationGroup({
                                     : "",
 
                                 isActive
-                                    ? "bg-primary-soft text-primary"
-                                    : "text-text-muted hover:bg-surface-muted",
+                                    ? "bg-primary text-white font-semibold inset-ring-1 inset-ring-white/25"
+                                    : "text-primary-soft hover:bg-white/10 hover:text-white",
                             ].join(" ")
                         }
                     >
@@ -126,21 +126,11 @@ export default function RdvUrbSidebar({
     onMouseEnter,
     onMouseLeave,
 }) {
-    const { role } = useRdvUrbAuth();
+    const { user } = useRdvUrbAuth();
 
     // Filtrar módulos disponibles según el rol.
     const accessibleModules = RDV_URB_NAVIGATION.filter(
-        (item) => rdvUrbCanAccess(role, item.key)
-    );
-
-    // Módulos del espacio de trabajo.
-    const workspaceModules = accessibleModules.filter(
-        (item) => item.group === "workspace"
-    );
-
-    // Módulos administrativos.
-    const administrationModules = accessibleModules.filter(
-        (item) => item.group === "administration"
+        (item) => rdvUrbCanAccess(user.role, item.key)
     );
 
     return (
@@ -164,7 +154,7 @@ export default function RdvUrbSidebar({
                 className={`
                     fixed inset-y-0 left-0 z-50
                     flex w-68 flex-col
-                    border-r border-border bg-surface
+                    bg-sidebar text-text-inverse
                     overflow-hidden
                     transition-[width,transform]
                     duration-200 ease-in-out
@@ -172,7 +162,7 @@ export default function RdvUrbSidebar({
                     ${isExpanded ? "lg:w-68" : "lg:w-16"}
 
                     ${isCollapsed && isExpanded
-                        ? "lg:shadow-xl"
+                        ? "lg:shadow-sm"
                         : ""}
 
                     ${isOpen
@@ -186,8 +176,8 @@ export default function RdvUrbSidebar({
                 {/* Encabezado. */}
                 <div
                     className={`
-                        flex h-20 shrink-0 items-center gap-3
-                        border-b border-border px-4
+                        flex h-topbar shrink-0 items-center gap-3
+                        border-b border-white/15 px-4
 
                         ${!isExpanded
                             ? "lg:justify-center lg:px-0"
@@ -199,7 +189,7 @@ export default function RdvUrbSidebar({
                     <Building2
                         size={30}
                         className={`
-                            shrink-0 text-primary
+                            shrink-0 text-primary-soft
                             ${!isExpanded ? "lg:hidden" : ""}
                         `}
                     />
@@ -215,7 +205,7 @@ export default function RdvUrbSidebar({
                             Urbanística
                         </h2>
 
-                        <p className="text-xs text-text-muted">
+                        <p className="text-xs text-border">
                             ERP INMOBILIARIO · V2
                         </p>
                     </div>
@@ -237,7 +227,7 @@ export default function RdvUrbSidebar({
                         }
                         className={`
                             hidden shrink-0 rounded-lg p-2
-                            text-text-muted hover:bg-surface-muted
+                            text-primary-soft hover:bg-white/10 hover:text-white
                             lg:flex
                             ${isExpanded ? "ml-auto" : ""}
                         `}
@@ -263,20 +253,13 @@ export default function RdvUrbSidebar({
                 {/* Navegación principal. */}
                 <nav
                     className={`
-                        flex-1 overflow-y-auto overflow-x-hidden p-4
+                        flex-1 overflow-y-auto overflow-x-hidden p-3
                         ${!isExpanded ? "lg:p-2" : ""}
                     `}
                 >
                     <RdvUrbNavigationGroup
                         title="ESPACIO DE TRABAJO"
-                        items={workspaceModules}
-                        onClose={onClose}
-                        isCollapsed={!isExpanded}
-                    />
-
-                    <RdvUrbNavigationGroup
-                        title="ADMINISTRACIÓN"
-                        items={administrationModules}
+                        items={accessibleModules}
                         onClose={onClose}
                         isCollapsed={!isExpanded}
                     />
@@ -285,9 +268,9 @@ export default function RdvUrbSidebar({
                 {/* Pie del Sidebar. */}
                 <p
                     className={`
-                        border-t border-border p-6
+                        border-t border-white/15 p-4
                         whitespace-nowrap
-                        text-xs text-text-muted
+                        text-xs text-border
                         ${!isExpanded ? "lg:hidden" : ""}
                     `}
                 >
