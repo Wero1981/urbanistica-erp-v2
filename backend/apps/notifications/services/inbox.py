@@ -11,12 +11,13 @@ from apps.companies.services.company_context import get_active_company
 from ..models import Notification, NotificationRule, NotificationRead, NotificationRuleCompany
 
 
-def inbox(request, history=False):
+def inbox(request, history=False, scheduled=False):
     role = request.user.role
     admin = role.code == Role.ADMINISTRADOR
     company = get_active_company(request) if "X-Company-ID" in request.headers else None
+    global_view = request.query_params.get("scope") == "all" and not company
     scope = Q(pk__in=[])
-    if company:
+    if company or global_view:
         access = module_levels(role)
         modules = []
         if access["datos"] in ("read", "write"):
@@ -27,10 +28,18 @@ def inbox(request, history=False):
         if admin:
             recipients |= Q(recipient_roles__isnull=True)
         rules = NotificationRule.objects.filter(recipients, module__in=modules)
-        scope = Q(company=company, rule__in=rules)
+        scope = Q(company__is_active=True, rule__in=rules)
+        if company:
+            scope &= Q(company=company)
     if admin:
         scope |= Q(company=None, rule__module="security")
-    rows = Notification.objects.filter(scope, resolved_at__isnull=not history).select_related("rule")
+    rows = Notification.objects.filter(scope, resolved_at__isnull=not history).select_related("rule", "company")
+    if not history:
+        today = timezone.localdate()
+        if scheduled:
+            rows = rows.filter(manual=True, available_on__gt=today) if admin else rows.none()
+        else:
+            rows = rows.filter(Q(available_on=None) | Q(available_on__lte=today))
     reading = NotificationRead.objects.filter(notification_id=OuterRef("pk"), user=request.user)
     rows = rows.annotate(
         read_at=Subquery(reading.values("read_at")[:1]),
@@ -39,8 +48,8 @@ def inbox(request, history=False):
     if history:
         return rows.order_by("-resolved_at", "-pk")
     now = timezone.now()
-    if company:
-        setting = NotificationRuleCompany.objects.filter(rule_id=OuterRef("rule_id"), company=company)
+    if company or global_view:
+        setting = NotificationRuleCompany.objects.filter(rule_id=OuterRef("rule_id"), company_id=OuterRef("company_id"))
         rows = rows.annotate(
             frequency=Coalesce(NullIf(Subquery(setting.values("frequency")[:1]), Value("")), F("rule__frequency")),
         )

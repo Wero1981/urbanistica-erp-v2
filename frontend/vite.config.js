@@ -13,6 +13,19 @@ export default defineConfig(({ mode }) => {
             tailwindcss(),
         ],
 
+        build: {
+            rolldownOptions: {
+                output: {
+                    codeSplitting: {
+                        groups: [
+                            { name: "react", test: /node_modules\/(react|react-dom|scheduler)\// },
+                            { name: "chart-math", test: /node_modules\/(d3-[^/]+|victory-vendor)\// },
+                        ],
+                    },
+                },
+            },
+        },
+
         server: {
             host: "0.0.0.0",
             port: 5173,

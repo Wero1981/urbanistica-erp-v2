@@ -1,10 +1,13 @@
 from django.urls import path
 
+from .views.manual import ManualView, ResolveView
 from .views.notification import NotificationList, Read, Snooze, Summary
 from .views.notification_rule import CompanyRuleView, RuleListView, RuleView
 
 app_name = "notifications"
 urlpatterns = [
+    path("manual/", ManualView.as_view(), name="manual"),
+    path("<int:pk>/resolve/", ResolveView.as_view(), name="resolve"),
     path("", NotificationList.as_view(), name="list"),
     path("summary/", Summary.as_view(), name="summary"),
     path("history/", NotificationList.as_view(history=True), name="history"),

@@ -7,7 +7,7 @@ from ..rules import companies, properties, security
 
 
 def effective_rules(company):
-    rules = NotificationRule.objects.all()
+    rules = NotificationRule.objects.exclude(code__startswith="MANUAL_")
     if company is None:
         return {r.code: r for r in rules.select_for_update().filter(module="security", is_active=True)}
     overrides = {item.rule_id: item for item in NotificationRuleCompany.objects.filter(company=company)}
@@ -34,7 +34,7 @@ def refresh(company_id=None):
     now = timezone.now()
     today = timezone.localdate(now)
     active = {n.event_key: n for n in Notification.objects.select_for_update().filter(
-        company=company, resolved_at=None
+        company=company, resolved_at=None, manual=False
     )}
 
     def emit(code, obj, text, due=None, expired=False, identifier=None):

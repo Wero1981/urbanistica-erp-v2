@@ -63,6 +63,9 @@ function KpiCard({
 
 export default function RdvUrbReportsKpis({ operating }) {
 
+  const expenseRate = Number(operating.income) > 0
+    ? rdvUrbReportsPercent(100 * Number(operating.expenses) / Number(operating.income))
+    : null;
   const hasLoss = Number(operating.profit) < 0;
 
   return (
@@ -81,7 +84,7 @@ export default function RdvUrbReportsKpis({ operating }) {
       <KpiCard
         label="Gastos registrados"
         value={rdvUrbReportsMoney(operating.expenses)}
-        description="Gastos del periodo"
+        description={expenseRate ? expenseRate + " de los ingresos" : "Gastos del periodo"}
         icon={ArrowDownRight}
         color="bg-red-50 text-red-700"
         accent="border-t-red-400"
@@ -91,7 +94,7 @@ export default function RdvUrbReportsKpis({ operating }) {
       <KpiCard
         label="Resultado operativo"
         value={rdvUrbReportsMoney(operating.profit)}
-        description="Ingresos menos gastos"
+        description={`Ingresos menos gastos · ${operating.movement_count} movimientos`}
         icon={Wallet}
         color={
           hasLoss

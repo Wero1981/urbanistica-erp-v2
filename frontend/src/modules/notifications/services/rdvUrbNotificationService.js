@@ -1,46 +1,38 @@
 import { rdvUrbApiClient as api } from "../../../core/http/rdvUrbApiClient.js";
 
 import { rdvUrbGetCompanies } from "../../companies/index.js";
-import { rdvUrbMergeAlerts, rdvUrbMergeSummaries } from "../utils/rdvUrbNotifications.js";
-
-async function batches(items, load) {
-  const result = [];
-  for (let i = 0; i < items.length; i += 4) {
-    result.push(...await Promise.all(items.slice(i, i + 4).map(load)));
-  }
-  return result;
-}
-
 const root = "/notifications/";
 const rules = id => root + (id ? `companies/${id}/` : "") + "rules/";
 
 export const rdvUrbNotificationService = {
   async summary(signal) {
-    const { companies } = await rdvUrbGetCompanies({ signal });
-    const load = async companyId => (await api.get(root + "summary/", { companyId, signal })).data;
-    const global = await load(undefined);
-    return rdvUrbMergeSummaries(global, await batches(companies, company => load(company.id)));
+    return (await api.get(root + "summary/", { params: { scope: "all" }, signal })).data;
   },
   async inbox(view, signal) {
-    const { companies } = await rdvUrbGetCompanies({ signal });
-    const pages = await batches(companies.length ? companies : [{}], company => this.list(company.id, view, signal));
-    const rows = rdvUrbMergeAlerts(companies, pages);
-    if (view === "history") rows.sort((a, b) => Date.parse(b.resolved_at) - Date.parse(a.resolved_at));
+    const [{ companies }, rows] = await Promise.all([rdvUrbGetCompanies({ signal }), this.list(view, signal)]);
     return { companies, rows };
   },
-  async list(companyId, view, signal) {
+  async list(view, signal) {
     const rows = [];
     const path = root + (view === "history" ? "history/" : "");
     for (let page = 1; ; page++) {
-      const params = { page, snoozed: view === "snoozed" || undefined };
-      const { data } = await api.get(path, { companyId, params, signal });
+      const params = { page, scope: "all", scheduled: view === "scheduled" || undefined, snoozed: view === "snoozed" || undefined };
+      const { data } = await api.get(path, { params, signal });
       rows.push(...data.results);
       if (!data.next) return rows;
     }
   },
   async readVisible(rows) {
-    // El endpoint read-all también afectaría a seguridad al filtrar una empresa.
-    await batches(rows.filter(row => row.unread), row => this.read(row.company_id, row.id));
+    const ids = rows.filter(row => row.unread).map(row => row.id);
+    for (let offset = 0; offset < ids.length; offset += 500) {
+      await api.post(root + "read-all/", { ids: ids.slice(offset, offset + 500) }, { params: { scope: "all" } });
+    }
+  },
+  create(companyId, data) {
+    return api.post(root + "manual/", data, { companyId });
+  },
+  resolve(row, stop) {
+    return api.post(root + `${row.id}/resolve/`, { stop }, { companyId: row.company_id });
   },
   read(companyId, id) {
     return api.post(root + `${id}/read/`, {}, { companyId });

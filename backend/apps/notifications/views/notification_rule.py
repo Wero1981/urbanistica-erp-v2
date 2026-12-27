@@ -16,11 +16,15 @@ from ..serializers.notification_rule import RuleSettingsSerializer, rule_data
 from ..services.engine import refresh, refresh_all
 
 
+def catalog():
+    return NotificationRule.objects.exclude(code__startswith="MANUAL_")
+
+
 class RuleListView(APIView):
     permission_classes = [IsGlobalAdministrator]
 
     def get(self, request, company_id=None):
-        rules = NotificationRule.objects.prefetch_related("recipient_roles")
+        rules = catalog().prefetch_related("recipient_roles")
         settings = {}
         if company_id is not None:
             company = get_object_or_404(Company, pk=company_id, is_active=True)
@@ -34,7 +38,7 @@ class RuleView(APIView):
 
     @transaction.atomic
     def patch(self, request, code, company_id=None):
-        rule = get_object_or_404(NotificationRule.objects.select_for_update(), code=code)
+        rule = get_object_or_404(catalog().select_for_update(), code=code)
         local = company_id is not None
         company = None
         target = rule
@@ -77,7 +81,7 @@ class RuleView(APIView):
 class CompanyRuleView(RuleView):
     @transaction.atomic
     def delete(self, request, company_id, code):
-        rule = get_object_or_404(NotificationRule.objects.select_for_update(), code=code)
+        rule = get_object_or_404(catalog().select_for_update(), code=code)
         item = get_object_or_404(rule.company_settings, company_id=company_id)
         before = audit_snapshot(item)
         for key in item.OVERRIDES:

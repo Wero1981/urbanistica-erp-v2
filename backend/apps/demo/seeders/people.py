@@ -4,13 +4,15 @@ from django.db.models import Q
 
 from apps.companies.models import Person, CompanyPartner, CompanyRepresentative
 from apps.companies.serializers import PersonSerializer
+from apps.companies.validators import curp_check_digit
 from .data import INCORPORATION, MARKER
 
 
 def seed_person(ctx, company, index, first_name, last_name):
     identity = (1 if company.prefix == "DEMOENC" else 2) * 10 + index
+    base = f"DEMO850101HDFX{company.prefix[-1]}X{index}"
     data = dict(person_type="fisica", first_name=first_name, last_name=last_name,
-                rfc=f"DEMO850101D{identity:02d}", curp=f"DEMO850101HDFXXX{identity:02d}",
+                rfc=f"DEMO850101D{identity:02d}", curp=f"{base}{curp_check_digit(base)}",
                 email=f"persona{index}@{company.prefix.lower()}.example.test",
                 phone=f"55000000{identity:02d}", nationality="Mexicana", notes=MARKER)
     ctx.collision(Person.objects.filter(Q(rfc=data["rfc"]) | Q(curp=data["curp"]) | Q(email=data["email"])), "persona ficticia")

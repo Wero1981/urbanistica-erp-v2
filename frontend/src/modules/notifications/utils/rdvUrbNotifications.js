@@ -27,28 +27,3 @@ export function rdvUrbAlertDate(value) {
     timeZone: "America/Mexico_City", dateStyle: "short", timeStyle: "short",
   });
 }
-
-export function rdvUrbMergeAlerts(companies, batches) {
-  const labels = new Map(companies.map(row => [row.id, row.trade_name || row.name]));
-  const rows = new Map();
-  for (const batch of batches) {
-    for (const row of batch) {
-      if (rows.has(row.id)) continue;
-      const company = row.company_id == null ? "Global" : labels.get(row.company_id);
-      if (company) rows.set(row.id, { ...row, company });
-    }
-  }
-  const rank = Object.keys(RDV_URB_PRIORITIES);
-  return [...rows.values()].sort((a, b) =>
-    Number(b.unread) - Number(a.unread) || rank.indexOf(a.priority) - rank.indexOf(b.priority) || b.id - a.id);
-}
-
-// Cada resumen empresarial ya incluye el conteo de seguridad global.
-export function rdvUrbMergeSummaries(global, summaries) {
-  const result = {};
-  for (const field of ["unread", "critical", "warning", "info"]) {
-    const base = global[field] ?? 0;
-    result[field] = summaries.reduce((sum, item) => sum + Math.max(0, (item[field] ?? 0) - base), base);
-  }
-  return result;
-}

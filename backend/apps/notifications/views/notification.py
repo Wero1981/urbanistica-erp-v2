@@ -29,7 +29,7 @@ class NotificationList(InboxView):
     history = False
 
     def get(self, request):
-        rows = inbox(request, self.history)
+        rows = inbox(request, self.history, scheduled=request.query_params.get("scheduled") == "true")
         for field, choices in (("priority", NotificationRule.Priority.values), ("module", NotificationRule.Module.values)):
             value = request.query_params.get(field)
             if value:
@@ -43,8 +43,13 @@ class NotificationList(InboxView):
                 rows = rows.filter(Q(snoozed_until=None) | Q(snoozed_until__lte=timezone.now()))
             if request.query_params.get("unread") == "true":
                 rows = rows.filter(is_unread=True)
+            ids = request.data.get("ids")
+            if ids is not None:
+                if not isinstance(ids, list) or len(ids) > 500 or any(type(i) is not int or not 0 < i < 2**63 for i in ids):
+                    raise ValidationError("Identificadores no válidos.")
+                rows = rows.filter(pk__in=ids)
         paginator = PageNumberPagination()
-        paginator.page_size = 20
+        paginator.page_size = 100 if request.query_params.get("scope") == "all" else 20
         page = paginator.paginate_queryset(rows, request)
         return paginator.get_paginated_response(NotificationSerializer(page, many=True).data)
 
@@ -64,6 +69,11 @@ class Read(InboxView):
             rows = [get_object_or_404(rows, pk=pk)]
         else:
             rows = rows.filter(is_unread=True)
+            ids = request.data.get("ids")
+            if ids is not None:
+                if not isinstance(ids, list) or len(ids) > 500 or any(type(i) is not int or not 0 < i < 2**63 for i in ids):
+                    raise ValidationError("Identificadores no válidos.")
+                rows = rows.filter(pk__in=ids)
         now = timezone.now()
         for item in rows:
             NotificationRead.objects.update_or_create(notification=item, user=request.user,

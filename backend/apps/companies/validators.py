@@ -23,6 +23,12 @@ def validate_rfc(value, person_type=None):
     raise serializers.ValidationError("La fecha del RFC no es válida.")
 
 
+def curp_check_digit(value):
+    alphabet = "0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
+    total = sum(alphabet.index(char) * (18 - index) for index, char in enumerate(value[:17]))
+    return (10 - total % 10) % 10
+
+
 def validate_curp(value):
     if not value:
         return value
@@ -33,9 +39,7 @@ def validate_curp(value):
         date((1900 if value[16].isdigit() else 2000) + int(value[4:6]), int(value[6:8]), int(value[8:10]))
     except ValueError:
         raise serializers.ValidationError("La fecha de la CURP no es válida.")
-    alphabet = "0123456789ABCDEFGHIJKLMNÑOPQRSTUVWXYZ"
-    total = sum(alphabet.index(char) * (18 - index) for index, char in enumerate(value[:17]))
-    if (10 - total % 10) % 10 != int(value[-1]):
+    if curp_check_digit(value[:17]) != int(value[-1]):
         raise serializers.ValidationError("El dígito verificador de la CURP no es válido.")
     return value
 

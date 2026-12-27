@@ -15,6 +15,11 @@ class Notification(models.Model):
     model_name = models.CharField(max_length=100)
     object_id = models.CharField(max_length=100)
     due_date = models.DateField(null=True, blank=True)
+    manual = models.BooleanField(default=False)
+    available_on = models.DateField(null=True, blank=True, db_index=True)
+    repeat = models.CharField(max_length=10, default="once", choices=[
+        ("once", "Una vez"), ("monthly", "Mensual"), ("yearly", "Anual")
+    ])
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
     resolved_at = models.DateTimeField(null=True, blank=True)

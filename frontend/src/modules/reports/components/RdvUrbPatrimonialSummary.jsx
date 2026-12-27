@@ -7,6 +7,7 @@ import {
 
 import {
   rdvUrbReportsNumber,
+  rdvUrbReportsMoney,
 } from "../utils/rdvUrbReportsFormats.js";
 
 
@@ -18,11 +19,13 @@ export default function RdvUrbPatrimonialSummary({
     {
       label: "Inmuebles",
       value: patrimonial.properties.count,
+      detail: rdvUrbReportsMoney(patrimonial.properties.value) + " · " + patrimonial.properties.without_value + " sin valor",
       icon: Building2,
     },
     {
       label: "Vehículos",
       value: patrimonial.vehicles.count,
+      detail: rdvUrbReportsMoney(patrimonial.vehicles.value) + " · " + patrimonial.vehicles.without_value + " sin valor",
       icon: Car,
     },
     {
@@ -45,7 +48,7 @@ export default function RdvUrbPatrimonialSummary({
         bg-surface p-3 lg:grid-cols-4
       "
     >
-      {indicators.map(({ label, value, icon: Icon }) => (
+      {indicators.map(({ label, value, detail, icon: Icon }) => (
         <div
           key={label}
           className="flex items-center gap-3 px-2 py-1"
@@ -54,7 +57,7 @@ export default function RdvUrbPatrimonialSummary({
             <Icon size={21} />
           </div>
 
-          <div>
+          <div className="min-w-0 wrap-anywhere">
             <p className="text-xs text-text-muted">
               {label}
             </p>
@@ -62,6 +65,7 @@ export default function RdvUrbPatrimonialSummary({
             <p className="text-xl font-semibold tabular-nums">
               {rdvUrbReportsNumber(value)}
             </p>
+            {detail && <p className="text-xs text-text-muted">{detail}</p>}
           </div>
         </div>
       ))}

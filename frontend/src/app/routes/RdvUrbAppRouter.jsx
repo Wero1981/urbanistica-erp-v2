@@ -16,7 +16,7 @@
  * @module routes/AppRouter
  */
 
-import { useEffect } from "react";
+import { useEffect, lazy, Suspense } from "react";
 import RdvUrbAccessPage from "../pages/RdvUrbAccessPage.jsx";
 import {
   BrowserRouter,
@@ -38,9 +38,9 @@ import RdvUrbAppLayout from "../layouts/RdvUrbAppLayout.jsx";
 
 import RdvUrbLoginPage from "../../core/auth/pages/RdvUrbLoginPage.jsx";
 
-import { RdvUrbBusinessPage, RdvUrbRelatedBusinesses } from "../../modules/businesses/index.js";
 
-import { RdvUrbReportsPage } from "../../modules/reports/index.js";
+
+
 import RdvUrbTopbar from "../components/RdvUrbTopbar.jsx";
 import { RdvUrbNotificationsPage, RdvUrbNotificationSettingsPage } from "../../modules/notifications/index.js";
 import RdvUrbAdministrationLayout from "../layouts/RdvUrbAdministrationLayout.jsx";
@@ -58,6 +58,11 @@ import {
   RdvUrbPropertyListPage,
   RdvUrbPropertyFormPage,
 } from "../../modules/properties/index.js";
+
+const loadBusiness = () => import("../../modules/businesses/index.js");
+const RdvUrbBusinessPage = lazy(() => loadBusiness().then(module => ({ default: module.RdvUrbBusinessPage })));
+const RdvUrbRelatedBusinesses = lazy(() => loadBusiness().then(module => ({ default: module.RdvUrbRelatedBusinesses })));
+const RdvUrbReportsPage = lazy(() => import("../../modules/reports/index.js").then(module => ({ default: module.RdvUrbReportsPage })));
 
 /**
  * Protege las rutas que requieren autenticación.
@@ -308,7 +313,7 @@ function RdvUrbPropertyWriteRoute({ category = "property" }) {
  * @returns {import("react").JSX.Element}
  */
 export default function RdvUrbAppRouter() {
-  return <BrowserRouter><RdvUrbRoutes/></BrowserRouter>;
+  return <BrowserRouter><Suspense fallback={<p role="status" className="p-5">Cargando módulo…</p>}><RdvUrbRoutes/></Suspense></BrowserRouter>;
 }
 
 function RdvUrbRoutes() {

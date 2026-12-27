@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { ArrowLeft, BellRing, CircleAlert, TriangleAlert, Info, Settings, CheckCheck, Check, Clock, Eye, RefreshCw } from "lucide-react";
+import { Plus, CircleCheck, ArrowLeft, BellRing, CircleAlert, TriangleAlert, Info, Settings, CheckCheck, Check, Clock, Eye, RefreshCw } from "lucide-react";
 import { useRdvUrbCompany } from "../../companies/index.js";
 import { useRdvUrbAuth } from "../../../core/auth/hooks/useRdvUrbAuth.js";
 import { rdvUrbApiError } from "../../../core/http/rdvUrbApiClient.js";
@@ -12,6 +12,7 @@ import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.j
 import RdvSelect from "../../../shared/components/ui/RdvSelect.jsx";
 import RdvStatusBadge from "../../../shared/components/ui/RdvStatusBadge.jsx";
 import RdvUrbNotificationTable from "../components/RdvUrbNotificationTable.jsx";
+import RdvUrbManualAlert from "../components/RdvUrbManualAlert.jsx";
 import RdvUrbPriority from "../components/RdvUrbPriority.jsx";
 import useRdvUrbNotifications, { rdvUrbRefreshNotifications } from "../hooks/useRdvUrbNotifications.js";
 import { rdvUrbNotificationService as api } from "../services/rdvUrbNotificationService.js";
@@ -33,12 +34,15 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
   const scope = params.get("empresa") || "";
   const [view, setView] = useState("active");
   const [priority, setPriority] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [closing, setClosing] = useState(null);
   const [selected, setSelected] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const active = useRdvUrbNotifications(null, "active");
   const other = useRdvUrbNotifications(null, view === "active" ? "idle" : view);
   const request = view === "active" ? active : other;
+  const scheduled = view === "scheduled";
   const history = view === "history";
   const admin = role === "administrador";
 
@@ -65,6 +69,7 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
     try {
       await action();
       setSelected(null);
+      setClosing(null);
     } catch (err) {
       setError(rdvUrbApiError(err));
     } finally {
@@ -74,6 +79,7 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
   }
 
   function status(row) {
+    if (scheduled) return "Programada";
     if (history) return "Resuelta";
     if (view === "snoozed") return "Pospuesta";
     return row.unread ? "Sin leer" : "Leída";
@@ -84,7 +90,8 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
       render: row => <RdvUrbPriority priority={row.priority}/> },
     { key: "title", header: "Alerta", sortable: true, render: row => <>
       <div className={row.unread ? "font-semibold text-sidebar" : "font-medium"}>{row.title}</div>
-      <div className="text-xs text-text-muted">{row.message}</div>
+      <div className="text-xs text-text-muted">{row.manual && <span className="font-medium text-primary">Manual · </span>}{row.message}</div>
+      {scheduled && <small>Desde {rdvUrbAlertDate(row.available_on)}</small>}
     </> },
     { key: "company", header: "Empresa", sortable: true },
     { key: "module", header: "Módulo", sortable: true, value: row => RDV_URB_MODULES[row.module], render: row => RDV_URB_MODULES[row.module] },
@@ -95,10 +102,12 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
       <RdvStatusBadge variant={history ? "success" : row.unread ? "info" : "neutral"}>{status(row)}</RdvStatusBadge> },
     { key: "actions", header: "Acciones", render: row => <div className="rdv-urb-alert-actions">
       <button type="button" disabled={busy} className="bg-primary-soft text-primary" title="Ver registro" aria-label={`Ver registro de ${row.title}`} onClick={() => open(row)}><Eye size={17}/></button>
-      {!history && (row.unread || view === "snoozed") &&
+      {!history && admin && row.manual && <button className="bg-success-soft text-success" title="Resolver" aria-label="Resolver"
+        disabled={busy} onClick={() => { setError(""); setClosing(row); }}><CircleCheck size={17}/></button>}
+      {!history && !scheduled && (row.unread || view === "snoozed") &&
         <button className="bg-success-soft text-success" title="Marcar como leída" aria-label="Marcar como leída"
           disabled={busy} onClick={() => run(() => api.read(row.company_id, row.id))}><Check size={17}/></button>}
-      {!history && row.module !== "security" &&
+      {!history && !scheduled && row.module !== "security" &&
         <button className="bg-surface-muted text-primary" title="Posponer" aria-label="Posponer" disabled={busy}
           onClick={() => { setSelected(row); setError(""); }}><Clock size={16}/></button>}
     </div> },
@@ -108,8 +117,10 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
     <Link className="flex w-fit items-center gap-2" to={back.to} state={back.state}><ArrowLeft size={16}/>{back.label}</Link>
     <RdvUrbPageHeader title={<><BellRing className="rounded-lg bg-primary p-1.5 text-text-inverse" size={32}/>Centro de alertas</>}
       description="Seguimiento global de las empresas"
-      actions={admin && <Link to="/administracion/alertas" state={adminState} title="Configuración de alertas" aria-label="Configuración de alertas" className="flex items-center gap-2">
-        <Settings size={18}/><span className="hidden sm:inline">Configuración</span></Link>}/>
+      actions={admin && <div className="flex items-center gap-2">
+        <RdvUrbButton disabled={!companies.length} onClick={() => setCreating(true)}><Plus size={16}/>Nueva alerta</RdvUrbButton>
+        <Link to="/administracion/alertas" state={adminState} title="Configuración de alertas" aria-label="Configuración de alertas" className="flex items-center gap-2">
+        <Settings size={18}/><span className="hidden sm:inline">Configuración</span></Link></div>}/>
     <div className="rdv-urb-compact rdv-urb-alerts min-h-0 flex-1 space-y-3 overflow-auto">
       <div className="rdv-urb-alert-metrics">
         {metrics.map(([key, label, Icon, color]) => <button key={key} aria-pressed={view === "active" && priority === key}
@@ -122,7 +133,7 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
         </button>)}
       </div>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex flex-wrap gap-1">{Object.entries(views).map(([key, label]) =>
+        <div className="flex flex-wrap gap-1">{Object.entries(admin ? { ...views, scheduled: "Programadas" } : views).map(([key, label]) =>
           <RdvUrbButton key={key} variant={view === key ? "primary" : "secondary"} aria-pressed={view === key}
             onClick={() => { setView(key); setPriority(""); }}>{label}</RdvUrbButton>)}</div>
         <div className="flex flex-wrap gap-2">
@@ -132,7 +143,7 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
         </div>
       </div>
       {error && !selected && <p role="alert" className="text-danger">{error}</p>}
-      <RdvUrbNotificationTable key={view + scope} caption={views[view]} columns={columns} request={request} rows={rows}
+      <RdvUrbNotificationTable key={view + scope} caption={scheduled ? "Programadas" : views[view]} columns={columns} request={request} rows={rows}
         onClear={() => setParams({}, { replace: true, state: { origin: adminState.origin } })}
         priority={priority} selectPriority={setPriority} history={view !== "active"}>
         <label className="min-w-0">Empresa
@@ -147,6 +158,28 @@ export default function RdvUrbNotificationsPage({ back, adminState }) {
         </label>
       </RdvUrbNotificationTable>
     </div>
+    {creating && <RdvUrbManualAlert companies={companies} initial={companies.some(c => String(c.id) === scope) ? scope : ""}
+      close={() => setCreating(false)} saved={(company, date) => {
+        setCreating(false);
+        const today = new Date().toLocaleDateString("sv-SE", { timeZone: "America/Mexico_City" });
+        setView(date > today ? "scheduled" : "active");
+        setPriority("");
+        setParams({ empresa: company }, { replace: true, state: { origin: adminState.origin } });
+        rdvUrbRefreshNotifications();
+      }}/>}
+    {closing && <RdvUrbDrawer centered label="Resolver alerta" onCancel={() => !busy && setClosing(null)}>
+      <RdvSectionHeading icon={CircleCheck}>Resolver alerta</RdvSectionHeading>
+      <p className="my-3">{closing.title} · {closing.company}</p>
+      {error && <p role="alert" className="text-danger">{error}</p>}
+      <div className="flex flex-wrap justify-end gap-2">
+        <RdvUrbButton disabled={busy} variant="secondary" onClick={() => setClosing(null)}>Cancelar</RdvUrbButton>
+        {closing.repeat !== "once" && <RdvUrbButton variant="danger" disabled={busy}
+          onClick={() => run(() => api.resolve(closing, true))}>Finalizar serie</RdvUrbButton>}
+        <RdvUrbButton disabled={busy} onClick={() => run(() => api.resolve(closing, false))}>
+          {closing.repeat === "once" ? "Resolver" : "Resolver y programar siguiente"}
+        </RdvUrbButton>
+      </div>
+    </RdvUrbDrawer>}
     {selected && <RdvUrbDrawer centered label="Posponer alerta" onCancel={() => !busy && setSelected(null)}>
       <RdvSectionHeading icon={Clock}>Posponer alerta</RdvSectionHeading>
       <p className="my-3">{selected.title} · {selected.message}</p>
