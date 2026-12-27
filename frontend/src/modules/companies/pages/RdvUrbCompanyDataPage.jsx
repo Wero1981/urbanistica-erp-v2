@@ -36,7 +36,7 @@ export default function RdvUrbCompanyDataPage({ editing = false }) {
 }
 
 function RdvUrbCompanyWorkspace({ company, editing, canWrite }) {
-  const { selectCompany } = useRdvUrbCompany();
+  const { refreshCompany } = useRdvUrbCompany();
   const navigate = useNavigate();
   const { contentRef, goToSection } = useRdvSectionNavigation();
   const people = useRdvUrbCompanyPeople(company.id);
@@ -65,7 +65,7 @@ function RdvUrbCompanyWorkspace({ company, editing, canWrite }) {
     setSaveError("");
     try {
       await people.commit();
-      await selectCompany(company.id);
+      await refreshCompany(company.id);
       back();
     } catch (error) {
       setSaveError("No se pudo completar el guardado. Las operaciones confirmadas se conservan. " + rdvUrbApiError(error));

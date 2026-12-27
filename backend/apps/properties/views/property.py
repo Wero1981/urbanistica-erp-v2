@@ -14,13 +14,14 @@ from ..models import Asset, Property
 from ..permissions import PropertyPermission
 from ..serializers import PropertySerializer, AssetOperationSerializer
 from ..models import AssetOperation
+from apps.audit.services.changes import AuditedWriteMixin
 from apps.companies.services.company_context import get_active_company
 from ..services.documents import (
     delete_property_file, save_property_documents, validate_property_document_changes,
 )
 
 
-class PropertyViewSet(ModelViewSet):
+class PropertyViewSet(AuditedWriteMixin, ModelViewSet):
     serializer_class = PropertySerializer
     permission_classes = (PropertyPermission,)
 

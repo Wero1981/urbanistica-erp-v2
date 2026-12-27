@@ -195,9 +195,11 @@ class PersonRelationSerializer(serializers.ModelSerializer):
                 person.save()
                 # Conservar ambos roles juntos al aislar una persona histórica.
                 for model in (CompanyPartner, CompanyRepresentative):
-                    model.objects.filter(
+                    for relation in model.objects.select_for_update().filter(
                         company=instance.company, person_id=original_id, is_active=True
-                    ).update(person=person)
+                    ):
+                        relation.person = person
+                        relation.save(update_fields=("person",))
                 instance.person = person
             serializer = PersonSerializer(
                 instance.person,

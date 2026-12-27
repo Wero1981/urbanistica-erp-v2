@@ -1,3 +1,4 @@
+import { rdvUrbActivityService } from "../../../core/audit/rdvUrbActivityService.js";
 import { useEffect, useState } from 'react';
 import { RdvUrbCompanyContext } from "./RdvUrbCompanyContext.js";
 import { rdvUrbGetCompany } from "../services/rdvUrbCompanyService.js";
@@ -15,11 +16,15 @@ export default function RdvUrbCompanyProvider({ children }) {
     restore();
     return () => { active = false; };
   }, []);
-  async function selectCompany(id, signal) {
+  async function refreshCompany(id, signal) {
     const company = await rdvUrbGetCompany(id, signal);
     signal?.throwIfAborted();
     sessionStorage.setItem(RDV_URB_COMPANY_STORAGE_KEY, String(company.id)); setCompany(company);
   }
+  async function selectCompany(id, signal) {
+    await refreshCompany(id, signal);
+    void rdvUrbActivityService.selectCompany(id);
+  }
   function clearCompany() { sessionStorage.removeItem(RDV_URB_COMPANY_STORAGE_KEY); setCompany(null); }
-  return <RdvUrbCompanyContext.Provider value={{ activeCompany, loading, selectCompany, clearCompany }}>{children}</RdvUrbCompanyContext.Provider>;
+  return <RdvUrbCompanyContext.Provider value={{ activeCompany, loading, selectCompany, refreshCompany, clearCompany }}>{children}</RdvUrbCompanyContext.Provider>;
 }

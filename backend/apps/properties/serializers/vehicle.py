@@ -1,4 +1,6 @@
 import re
+from apps.audit.models import AuditLog
+from apps.audit.services.changes import write_change
 from apps.companies.validators import CaptureNormalizationMixin
 from rest_framework import serializers
 from ..models import Asset, Vehicle, VehiclePayment
@@ -35,10 +37,18 @@ class VehicleSerializer(CaptureNormalizationMixin, serializers.ModelSerializer):
     def get_operations(self, obj):
         return [{"id": item.id, "kind": item.kind, "date": item.date, "amount": item.amount, "counterparty": item.counterparty, "reference": item.reference, "description": item.description} for item in obj.asset.operations.all()]
 
+    def _create_payments(self, instance, payments):
+        # bulk_create no emite post_save.
+        rows = VehiclePayment.objects.bulk_create([
+            VehiclePayment(vehicle=instance, **payment) for payment in payments
+        ])
+        for row in rows:
+            write_change(row, AuditLog.Action.CREATE)
+
     def create(self, validated_data):
         payments = validated_data.pop("payments", [])
         instance = super().create(validated_data)
-        VehiclePayment.objects.bulk_create([VehiclePayment(vehicle=instance, **payment) for payment in payments])
+        self._create_payments(instance, payments)
         return instance
 
     def update(self, instance, validated_data):
@@ -46,7 +56,7 @@ class VehicleSerializer(CaptureNormalizationMixin, serializers.ModelSerializer):
         instance = super().update(instance, validated_data)
         if payments is not None:
             instance.payments.all().delete()
-            VehiclePayment.objects.bulk_create([VehiclePayment(vehicle=instance, **payment) for payment in payments])
+            self._create_payments(instance, payments)
         return instance
 
     def validate(self, attrs):

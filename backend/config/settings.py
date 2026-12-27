@@ -119,11 +119,17 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.companies.apps.CompaniesConfig",
     "apps.locations.apps.LocationsConfig",
+
     # Aplicaciones de propiedades
     "apps.properties.apps.PropertiesConfig",
     "apps.businesses.apps.BusinessesConfig",
     "apps.demo.apps.DemoConfig",
     "apps.dashboard.apps.DashboardConfig",
+
+    # Auditoría y notificaciones
+    "apps.audit.apps.AuditConfig",
+    "apps.notifications.apps.NotificationsConfig",
+
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -135,6 +141,7 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "apps.audit.middleware.DeniedAccessMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
@@ -200,9 +207,10 @@ AUTH_PASSWORD_VALIDATORS = [
 # Internationalization
 # https://docs.djangoproject.com/en/6.1/topics/i18n/
 
-LANGUAGE_CODE = "en-us"
+LANGUAGE_CODE = "es-mx"
 
-TIME_ZONE = "UTC"
+TIME_ZONE = "America/Mexico_City"
+
 
 USE_I18N = True
 
@@ -243,7 +251,7 @@ MAILERS = {
 # JWT access-only contract used by the V2 frontend.
 REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": (
-        "rest_framework_simplejwt.authentication.JWTAuthentication",
+        "apps.accounts.authentication.SessionJWTAuthentication",
     ),
     "DEFAULT_PERMISSION_CLASSES": ("apps.accounts.permissions.HasGlobalRole",),
     "DEFAULT_PAGINATION_CLASS": "rest_framework.pagination.PageNumberPagination",
@@ -265,6 +273,8 @@ CORS_ALLOWED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+CORS_EXPOSE_HEADERS = ["X-Access-Attempts", "X-Session-State"]
 
 CORS_ALLOW_HEADERS = (
     *default_headers,

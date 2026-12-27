@@ -23,9 +23,12 @@ class IsGlobalAdministrator(BasePermission):
         return role_code(request.user) == Role.ADMINISTRADOR
 
 
+def default_module_level(role):
+    return {Role.ADMINISTRADOR: "write", Role.CAPTURISTA: "write", Role.CONSULTA: "read"}.get(role.code, "none")
+
+
 def module_levels(role):
-    default = {Role.ADMINISTRADOR: "write", Role.CAPTURISTA: "write", Role.CONSULTA: "read"}.get(role.code, "none")
-    levels = dict.fromkeys(RoleModulePermission.MODULES, default)
+    levels = dict.fromkeys(RoleModulePermission.MODULES, default_module_level(role))
     if role.code in (Role.CAPTURISTA, Role.CONSULTA):
         levels.update((entry.module, entry.level) for entry in role.module_permissions.all() if entry.module in levels)
     return levels

@@ -8,11 +8,26 @@ rdvUrbApiClient.interceptors.request.use((config) => {
   if (config.companyId != null) config.headers['X-Company-ID'] = String(config.companyId);
   return config;
 });
-rdvUrbApiClient.interceptors.response.use((response) => response, (error) => {
-  if (error.response?.status === 401 && !error.config?.public) {
+function handleAccess(response) {
+  const token = rdvUrbSessionStore.getToken();
+  // Ignorar respuestas pendientes de una sesión anterior.
+  if (!token || response?.config?.headers?.Authorization !== `Bearer ${token}`) return;
+  const state = response.headers["x-session-state"];
+  if (state === "preventive_logout" || response.status === 401) {
     rdvUrbSessionStore.clearSession();
-    window.dispatchEvent(new Event('session-expired'));
+    window.dispatchEvent(new CustomEvent("session-expired", { detail: state || "invalid" }));
+  } else if (response.status === 403 && (!response.config.url.startsWith("/audit/") || response.config.url === "/audit/logs/")) {
+    window.dispatchEvent(new CustomEvent("access-denied", {
+      detail: Number(response.headers["x-access-attempts"]) || null,
+    }));
   }
+}
+
+rdvUrbApiClient.interceptors.response.use(response => {
+  handleAccess(response);
+  return response;
+}, error => {
+  handleAccess(error.response);
   return Promise.reject(error);
 });
 export function rdvUrbApiError(error) {

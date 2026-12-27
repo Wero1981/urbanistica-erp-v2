@@ -16,8 +16,12 @@
  * @module routes/AppRouter
  */
 
+import { useEffect } from "react";
+import RdvUrbAccessPage from "../pages/RdvUrbAccessPage.jsx";
 import {
   BrowserRouter,
+  useNavigate,
+  useParams,
   useLocation,
   Navigate,
   Outlet,
@@ -28,6 +32,8 @@ import {
 import { useRdvUrbAuth } from "../../core/auth/hooks/useRdvUrbAuth.js";
 import { useRdvUrbCompany, RdvUrbCompanyProvider, RdvUrbSelectCompanyPage, RdvUrbCreateCompanyPage, RdvUrbCompanyDataPage, RdvUrbCompanyDataEditPage, RdvUrbPartnerPage } from "../../modules/companies/index.js";
 
+import RdvUrbDeniedAccess from "../components/RdvUrbDeniedAccess.jsx";
+import RdvUrbNavigationAudit from "../components/RdvUrbNavigationAudit.jsx";
 import RdvUrbAppLayout from "../layouts/RdvUrbAppLayout.jsx";
 
 import RdvUrbLoginPage from "../../core/auth/pages/RdvUrbLoginPage.jsx";
@@ -36,6 +42,10 @@ import { RdvUrbBusinessPage, RdvUrbRelatedBusinesses } from "../../modules/busin
 
 import { RdvUrbReportsPage } from "../../modules/reports/index.js";
 import RdvUrbTopbar from "../components/RdvUrbTopbar.jsx";
+import { RdvUrbNotificationsPage, RdvUrbNotificationSettingsPage } from "../../modules/notifications/index.js";
+import RdvUrbAdministrationLayout from "../layouts/RdvUrbAdministrationLayout.jsx";
+import useRdvUrbGlobalNavigation from "../hooks/useRdvUrbGlobalNavigation.js";
+import { RdvUrbAuditLog } from "../../modules/audit/index.js";
 import RdvUrbAdministrationPage from "../pages/RdvUrbAdministrationPage.jsx";
 import ModulePlaceholder from "../../pages/ModulePlaceholder.jsx";
 
@@ -91,7 +101,8 @@ function RdvUrbSessionRoute() {
  */
 function RdvUrbCompanyRoute() {
   const { user } = useRdvUrbAuth();
-  const { pathname } = useLocation();
+  const { pathname, state } = useLocation();
+  const { id } = useParams();
   const { activeCompany, loading } = useRdvUrbCompany();
 
   if (loading) {
@@ -108,15 +119,21 @@ function RdvUrbCompanyRoute() {
 
   const module = pathname.split("/")[1].toLowerCase();
   const key = module === "dashboard" ? "reportes" : module;
-  if (!RDV_URB_NAVIGATION.some(item => item.key === key) || !rdvUrbCanAccess(user.role, key)) {
-    const first = RDV_URB_NAVIGATION.find(item => rdvUrbCanAccess(user.role, item.key));
-    if (first) return <Navigate to={`/${first.key}`} replace/>;
-    return <><RdvUrbTopbar onMenuClick={null}/><main className="p-6" role="alert">
-      Su rol no tiene módulos habilitados. Contacte al administrador.
-      <a className="ml-2 underline" href="/seleccionar-empresa">Volver al selector</a>
-    </main></>;
+  if (!rdvUrbCanAccess(user.role, key)) {
+    if (state?.companyEntry && pathname === "/datos") {
+      const first = RDV_URB_NAVIGATION.find(item => rdvUrbCanAccess(user.role, item.key));
+      return first ? <Navigate to={`/${first.key}`} replace/> : <RdvUrbAccessPage status={403}/>;
+    }
+    return <RdvUrbDeniedAccess/>;
   }
-  return <RdvUrbAppLayout key={activeCompany.id} />;
+  if (id && !/^[1-9]\d*$/.test(id)) return <RdvUrbAccessPage status={400}/>;
+  const section = pathname.split("/")[2]?.toLowerCase();
+  const destination = key === "propiedades" && ["vehiculos", "inmuebles"].includes(section)
+    ? section : key;
+  return <>
+    <RdvUrbNavigationAudit destination={destination} companyId={activeCompany.id}/>
+    <RdvUrbAppLayout key={activeCompany.id} />
+  </>;
 }
 
 /**
@@ -172,10 +189,22 @@ function RdvUrbSelectCompanyRoute() {
 /** La administración depende de la sesión y del rol global, no de una empresa. */
 function RdvUrbAdministrationRoute() {
   const { role } = useRdvUrbAuth();
-  if (!rdvUrbCanAccess(role, "administracion")) {
-    return <Navigate to="/seleccionar-empresa" replace />;
-  }
-  return <><RdvUrbTopbar/><RdvUrbAdministrationPage/></>;
+  if (!rdvUrbCanAccess(role, "administracion")) return <RdvUrbDeniedAccess/>;
+  return <>
+    <RdvUrbNavigationAudit destination="administracion"/>
+    <RdvUrbAdministrationLayout/>
+  </>;
+}
+
+function RdvUrbGlobalRoute() {
+  const { loading } = useRdvUrbCompany();
+  if (loading) return <p role="status">Validando sesión…</p>;
+  return <><RdvUrbTopbar/><Outlet/></>;
+}
+
+function RdvUrbNotificationsRoute() {
+  const { back, adminState } = useRdvUrbGlobalNavigation();
+  return <main id="main-content"><RdvUrbNotificationsPage back={back} adminState={adminState}/></main>;
 }
 
 /**
@@ -198,17 +227,7 @@ function RdvUrbCreateCompanyRoute() {
   }
 
   if (!rdvUrbCanWrite(user.role, "datos")) {
-    return (
-      <section role="alert" className="p-8">
-        <h1 className="text-2xl font-semibold">
-          Acceso no autorizado
-        </h1>
-
-        <p className="mt-3">
-          No tiene permisos para registrar empresas.
-        </p>
-      </section>
-    );
+    return <RdvUrbDeniedAccess/>;
   }
 
   return <RdvUrbCreateCompanyPage />;
@@ -250,10 +269,17 @@ function RdvUrbCompanyDataEditRoute() {
   const { user } = useRdvUrbAuth();
 
   if (!rdvUrbCanWrite(user.role, "datos")) {
-    return <Navigate to="/datos" replace />;
+    return <RdvUrbDeniedAccess/>;
   }
 
   return <RdvUrbCompanyDataEditPage />;
+}
+
+function RdvUrbNewBusinessRoute() {
+  const { user } = useRdvUrbAuth();
+  return rdvUrbCanWrite(user.role, "negocios")
+    ? <Navigate to="/negocios" replace state={{ newBusiness: true }}/>
+    : <RdvUrbDeniedAccess/>;
 }
 
 /** Protege el alta y edición de inmuebles para roles de escritura. */
@@ -261,7 +287,7 @@ function RdvUrbPropertyWriteRoute({ category = "property" }) {
   const { user } = useRdvUrbAuth();
 
   if (!rdvUrbCanWrite(user.role, "propiedades")) {
-    return <Navigate to={`/propiedades/${category === "vehicle" ? "vehiculos" : "inmuebles"}`} replace />;
+    return <RdvUrbDeniedAccess/>;
   }
 
   return <RdvUrbPropertyFormPage category={category} />;
@@ -282,9 +308,30 @@ function RdvUrbPropertyWriteRoute({ category = "property" }) {
  * @returns {import("react").JSX.Element}
  */
 export default function RdvUrbAppRouter() {
+  return <BrowserRouter><RdvUrbRoutes/></BrowserRouter>;
+}
+
+function RdvUrbRoutes() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { expiry, user, isLoading } = useRdvUrbAuth();
+
+  useEffect(() => {
+    function denied(event) {
+      navigate("/403", { replace: true, state: { attempts: event.detail } });
+    }
+    window.addEventListener("access-denied", denied);
+    return () => window.removeEventListener("access-denied", denied);
+  }, [navigate]);
+
+  if (expiry) return <RdvUrbAccessPage status={401} reason={expiry}/>;
+  if (isLoading) return <p role="status" className="p-8">Validando sesión...</p>;
   return (
-    <BrowserRouter>
       <Routes>
+        <Route path="/" element={<Navigate to={user ? "/seleccionar-empresa" : "/login"} replace/>}/>
+        <Route path="/400" element={<RdvUrbAccessPage status={400}/>}/>
+        <Route path="/401" element={user ? <Navigate to="/seleccionar-empresa" replace/> : <RdvUrbAccessPage status={401}/>}/>
+        <Route path="/404" element={<RdvUrbAccessPage status={404}/>}/>
 
         {/* Autenticación */}
         <Route
@@ -295,7 +342,15 @@ export default function RdvUrbAppRouter() {
         {/* Rutas que requieren sesión */}
         <Route element={<RdvUrbSessionRoute />}>
 
-          <Route path="/administracion" element={<RdvUrbAdministrationRoute />} />
+          <Route path="/403" element={<RdvUrbAccessPage status={403} attempts={location.state?.attempts}/>}/>
+          <Route element={<RdvUrbGlobalRoute/>}>
+            <Route path="/administracion" element={<RdvUrbAdministrationRoute/>}>
+              <Route index element={<RdvUrbAdministrationPage/>}/>
+              <Route path="alertas" element={<RdvUrbNotificationSettingsPage/>}/>
+              <Route path="auditoria" element={<RdvUrbAuditLog/>}/>
+            </Route>
+            <Route path="/alertas" element={<RdvUrbNotificationsRoute/>}/>
+          </Route>
           <Route path="/usuarios" element={<Navigate to="/administracion" replace />} />
           <Route path="/roles" element={<Navigate to="/administracion" replace />} />
 
@@ -349,7 +404,7 @@ export default function RdvUrbAppRouter() {
 
             <Route path="/datos/socios/:id" element={<RdvUrbPartnerPage><RdvUrbRelatedBusinesses partner /></RdvUrbPartnerPage>} />
             <Route path="/finanzas/:id" element={<RdvUrbBusinessPage financeOnly/>} />
-            <Route path="/negocios/nuevo" element={<Navigate to="/negocios" replace state={{ newBusiness: true }} />} />
+            <Route path="/negocios/nuevo" element={<RdvUrbNewBusinessRoute/>} />
             <Route path="/negocios/:id" element={<RdvUrbBusinessPage />} />
             <Route path="/propiedades/inmuebles/:id" element={<RdvUrbPropertyFormPage readOnly><RdvUrbRelatedBusinesses /></RdvUrbPropertyFormPage>} />
             <Route path="/propiedades/vehiculos" element={<RdvUrbPropertyListPage category="vehicle" />} />
@@ -373,23 +428,9 @@ export default function RdvUrbAppRouter() {
                 />
               ))}
 
-            {/* Ruta empresarial no encontrada */}
-            <Route
-              path="*"
-              element={<Navigate to="/datos" replace />}
-            />
-
           </Route>
-
         </Route>
-
-        {/* Ruta pública no encontrada */}
-        <Route
-          path="*"
-          element={<Navigate to="/login" replace />}
-        />
-
+        <Route path="*" element={<RdvUrbAccessPage status={404}/>}/>
       </Routes>
-    </BrowserRouter>
   );
 }

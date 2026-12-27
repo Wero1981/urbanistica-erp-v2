@@ -59,6 +59,8 @@ class CompanyActionTests(APITestCase):
             self.assertEqual(self.client.get("/api/companies/?include_inactive=true").status_code, expected)
             self.assertEqual(self.client.post(self.url + "reactivate/").status_code, expected)
             self.assertEqual(self.client.get(self.url + "deletion-preview/").status_code, expected)
+            if role:
+                self.authenticate(role)  # El tercer rechazo revocó la sesión anterior.
             self.assertEqual(self.delete_permanently(self.company.name, token="x").status_code, expected)
         self.company.refresh_from_db()
         self.assertFalse(self.company.is_active)

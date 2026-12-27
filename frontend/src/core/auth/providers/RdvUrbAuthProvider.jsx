@@ -5,10 +5,11 @@ import { rdvUrbSessionStore } from "../services/rdvUrbSessionStore.js";
 import { rdvUrbGetRole } from "../../permissions/RDV_URB_ROLES.js";
 export default function RdvUrbAuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [expiry, setExpiry] = useState(null);
   const [isLoading, setLoading] = useState(true);
   useEffect(() => {
     let active = true;
-    const expire = () => { setUser(null); };
+    const expire = event => { setExpiry(event.detail); setUser(null); };
     window.addEventListener('session-expired', expire);
     async function restore() {
       try { if (rdvUrbSessionStore.getToken()) { const user = await rdvUrbAuthService.getCurrentUser(); if (active) setUser(user); } }
@@ -20,6 +21,7 @@ export default function RdvUrbAuthProvider({ children }) {
     return () => { active = false; window.removeEventListener('session-expired', expire); };
   }, []);
   async function signIn(username, password) {
+    setExpiry(null);
     setLoading(true);
     try { const user = await rdvUrbAuthService.login(username, password); setUser(user); }
     finally { setLoading(false); }
@@ -29,5 +31,5 @@ export default function RdvUrbAuthProvider({ children }) {
     try { setUser(await rdvUrbAuthService.getCurrentUser()); }
     catch { signOut(); }
   }
-  return <RdvUrbAuthContext.Provider value={{ user, role: rdvUrbGetRole(user), isLoading, signIn, signOut, refreshUser }}>{children}</RdvUrbAuthContext.Provider>;
+  return <RdvUrbAuthContext.Provider value={{ user, role: rdvUrbGetRole(user), isLoading, expiry, dismissExpiry: () => setExpiry(null), signIn, signOut, refreshUser }}>{children}</RdvUrbAuthContext.Provider>;
 }

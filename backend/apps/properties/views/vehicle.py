@@ -3,6 +3,7 @@ from rest_framework import status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
+from apps.audit.services.changes import AuditedWriteMixin
 from apps.companies.services.company_context import get_active_company
 from ..models import Asset, AssetOperation, Vehicle
 from ..permissions import PropertyPermission
@@ -10,7 +11,7 @@ from ..serializers import AssetOperationSerializer, VehicleSerializer
 from ..services.vehicle_identifier import generate_vehicle_identifier
 
 
-class VehicleViewSet(ModelViewSet):
+class VehicleViewSet(AuditedWriteMixin, ModelViewSet):
     serializer_class = VehicleSerializer
     permission_classes = (PropertyPermission,)
 

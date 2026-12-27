@@ -79,6 +79,7 @@ class UserAdministrationTests(APITestCase):
             self.authenticate(role)
             for method, url, data in [('get', '/api/users/', {}), ('get', f'/api/users/{target.pk}/', {}), ('post', '/api/users/', {}), ('patch', f'/api/users/{target.pk}/', {'role': 'administrador'}), ('delete', f'/api/users/{target.pk}/', {})]:
                 with self.subTest(role=role, method=method):
+                    self.authenticate(role)
                     self.assertEqual(getattr(self.client, method)(url, data, format='json').status_code, 403)
 
     def test_admin_crud_hashes_password_and_cannot_grant_django_privileges(self):
@@ -131,11 +132,13 @@ class UserAdministrationTests(APITestCase):
         self.assertEqual(self.client.get("/api/auth/me/").data["role"]["modules"]["finanzas"], "write")
         self.assertNotIn("rfc", self.client.get(f"/api/companies/{company.pk}/").data)
         for path in ("company-partners", "properties/vehicles", "businesses", "dashboard/summary"):
+            self.authenticate("consulta")
             self.assertEqual(self.client.get(f"/api/{path}/", **headers).status_code, 403, path)
         self.assertEqual(self.client.get("/api/businesses/finance-index/", **headers).status_code, 200)
         self.assertEqual(self.client.post("/api/businesses/999/movements/", {}, **headers).status_code, 404)
         self.authenticate("capturista")
         self.assertEqual(self.client.post("/api/companies/", {}).status_code, 403)
         for path in ("finance-index", "999/distributions", "999/financial-summary", "999/movements"):
+            self.authenticate("capturista")
             self.assertEqual(self.client.get(f"/api/businesses/{path}/", **headers).status_code, 403)
         self.assertEqual(self.client.get("/api/businesses/", **headers).status_code, 200)

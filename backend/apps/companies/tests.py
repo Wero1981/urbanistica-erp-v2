@@ -45,8 +45,8 @@ class CompanyAPITests(APITestCase):
             self.assertEqual(self.client.get(url).data['trade_name'], 'Sucursal')
 
     def test_consulta_cannot_write(self):
-        self.authenticate('consulta')
         for method, url in [('post', '/api/companies/'), ('put', f'/api/companies/{self.company.pk}/'), ('patch', f'/api/companies/{self.company.pk}/'), ('delete', f'/api/companies/{self.company.pk}/')]:
+            self.authenticate("consulta")
             self.assertEqual(getattr(self.client, method)(url, {'name': 'No permitido'}, format='json').status_code, 403)
         self.company.refresh_from_db()
         self.assertEqual(self.company.name, 'Empresa de prueba')

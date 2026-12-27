@@ -1,0 +1,58 @@
+.rdv-urb-property-list {
+  & .rdv-urb-list { max-height: none; }
+  & .rdv-urb-list :is(td,th) { height: 2.625rem; padding-inline: .75rem; }
+  & .rdv-urb-list th { color: var(--color-sidebar); }
+  & .rdv-urb-list td:last-child { width: 1%; }
+  & .rdv-urb-list th button { font-weight: 600; }
+  & .rdv-urb-property-actions :is(a,button) {
+    display: inline-grid;
+    place-items: center;
+    width: 2rem;
+    height: 2rem;
+    border-radius: .4rem;
+    padding: 0;
+  }
+  & .rdv-urb-property-actions :is(a,button):hover {
+    background: var(--color-primary);
+    color: var(--color-text-inverse);
+  }
+  & .rdv-urb-property-actions .text-danger:hover { background: var(--color-danger); }
+}
+.rdv-urb-property-filters {
+  display: grid;
+  grid-template-columns: minmax(14rem, 3fr) repeat(3, minmax(8.5rem, 1.2fr)) repeat(2, minmax(6.75rem, 1fr)) auto;
+  align-items: end;
+  gap: .75rem;
+  & label { min-width: 0; }
+  & label > span:not(.sr-only) { display: flex; align-items: center; gap: .375rem; margin-bottom: .25rem; }
+  & label svg { color: var(--color-primary); }
+  & button { height: var(--rdv-control); }
+}
+@container workspace (max-width: 67rem) {
+  .rdv-urb-property-filters {
+    grid-template-columns: repeat(4,minmax(0,1fr));
+    & label:first-child { grid-column: span 2; }
+  }
+}
+@container workspace (max-width: 52rem) {
+  .rdv-urb-property-filters {
+    grid-template-columns: repeat(2,minmax(0,1fr));
+    & label:first-child, & label:nth-child(4), & button { grid-column: 1 / -1; }
+  }
+}
+@container workspace (max-width: 42rem) {
+  .rdv-urb-property-list {
+    & .rdv-urb-list tr td { width: auto; height: auto; padding: .4rem .6rem; }
+    & .rdv-urb-list td:last-child { width: auto; }
+    & .rdv-urb-list td:last-child::before { display: none; }
+    & .rdv-urb-mobile-sort { display: flex; }
+  }
+}
+@container workspace (min-width: 67rem) {
+  .rdv-urb-property-list .rdv-urb-list {
+    & :is(td,th) { padding-inline: .5rem; }
+    & td:first-child { min-width: 12.75rem; }
+    & td:nth-child(2) { min-width: 8rem; }
+    & td:nth-child(3) { min-width: 8.75rem; }
+  }
+}

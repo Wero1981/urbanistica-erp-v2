@@ -1,8 +1,11 @@
+import useRdvUrbGlobalNavigation from "../hooks/useRdvUrbGlobalNavigation.js";
 /**
  * Barra superior del ERP inmobiliario.
  */
 
 import { RDV_URB_ROLES, rdvUrbCanAccess } from "../../core/permissions/RDV_URB_ROLES.js";
+import { RdvUrbNotificationBell } from "../../modules/notifications/index.js";
+import useRdvUrbLogout from "../hooks/useRdvUrbLogout.js";
 import { NavLink, useNavigate } from "react-router-dom";
 
 import {
@@ -19,8 +22,9 @@ import { useRdvUrbCompany } from "../../modules/companies/index.js";
 
 export default function RdvUrbTopbar({ onMenuClick }) {
   const navigate = useNavigate();
+  const { alertState, adminState } = useRdvUrbGlobalNavigation();
 
-  const { user, role, signOut } = useRdvUrbAuth();
+  const { user, role } = useRdvUrbAuth();
 
   const {
     activeCompany,
@@ -28,16 +32,7 @@ export default function RdvUrbTopbar({ onMenuClick }) {
   } = useRdvUrbCompany();
 
   const company = activeCompany;
-
-  async function handleLogout() {
-    clearCompany();
-
-    try {
-      await signOut();
-    } finally {
-      navigate("/login", { replace: true });
-    }
-  }
+  const { loggingOut, handleLogout } = useRdvUrbLogout();
 
   function handleChangeCompany() {
     clearCompany();
@@ -58,7 +53,7 @@ export default function RdvUrbTopbar({ onMenuClick }) {
         </button>
 
         <div className="min-w-0">
-          <p className="text-xs text-text-muted">
+          <p className="truncate text-xs text-text-muted">
             Espacio de trabajo
           </p>
 
@@ -88,8 +83,9 @@ export default function RdvUrbTopbar({ onMenuClick }) {
       </div> : <span className="truncate text-sm font-semibold text-text">Urbanística ERP V2</span>}
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
+        <RdvUrbNotificationBell state={alertState}/>
         {rdvUrbCanAccess(role, "administracion") && (
-          <NavLink to="/administracion" aria-label="Administración" title="Administración"
+          <NavLink to="/administracion" state={adminState} aria-label="Administración" title="Administración"
             className="inline-flex items-center gap-2 rounded-lg p-2 text-sm font-semibold text-primary hover:bg-primary-soft aria-[current=page]:bg-primary-soft">
             <Settings size={18} aria-hidden="true"/>
             <span className="hidden md:inline">Administración</span>
@@ -109,13 +105,14 @@ export default function RdvUrbTopbar({ onMenuClick }) {
           </p>
         </div>
 
-        <div className="flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary">
+        <div className="hidden sm:flex h-8 w-8 items-center justify-center rounded-full bg-primary-soft text-primary">
           <UserRound size={19} />
         </div>
 
         <button
           type="button"
           onClick={handleLogout}
+          disabled={loggingOut}
           title="Cerrar sesión"
           aria-label="Cerrar sesión"
           className="rounded-xl p-2.5 text-text-muted transition hover:bg-danger-soft hover:text-danger"

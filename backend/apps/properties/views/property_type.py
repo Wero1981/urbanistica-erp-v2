@@ -5,10 +5,11 @@ from rest_framework.viewsets import ModelViewSet
 from ..models import PropertyType
 from ..permissions import PropertyPermission
 from ..serializers import PropertyTypeSerializer
+from apps.audit.services.changes import AuditedWriteMixin
 from apps.companies.services.company_context import get_active_company
 
 
-class PropertyTypeViewSet(ModelViewSet):
+class PropertyTypeViewSet(AuditedWriteMixin, ModelViewSet):
     """Administra tipos activos tras validar la empresa seleccionada."""
 
     serializer_class = PropertyTypeSerializer

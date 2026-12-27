@@ -8,6 +8,9 @@ from rest_framework.decorators import action
 from rest_framework.viewsets import ModelViewSet
 from rest_framework.exceptions import NotFound, ValidationError
 
+from apps.audit.models import AuditLog
+from apps.audit.services import record_event
+from apps.audit.services.changes import AuditedWriteMixin
 from apps.accounts.permissions import HasGlobalRole, IsGlobalAdministrator, module_levels
 from apps.companies.services.company_context import get_active_company
 from apps.companies.services.company_deletion import build_plan, delete_company, DeletionConflict
@@ -33,7 +36,7 @@ from .serializers import (
 )
 
 
-class CompanyViewSet(ModelViewSet):
+class CompanyViewSet(AuditedWriteMixin, ModelViewSet):
     queryset = Company.objects.order_by("name", "id")
     serializer_class = CompanySerializer
     permission_classes = (CompanyPermission,)
@@ -98,7 +101,10 @@ class CompanyViewSet(ModelViewSet):
     def permanent_delete(self, request, pk=None):
         try:
             with transaction.atomic():
-                failures = delete_company(self.get_object(), request.user, request.data)
+                company = self.get_object()
+                record_event(request=request, company=company, instance=company,
+                             module=AuditLog.Module.COMPANIES, action=AuditLog.Action.DELETE)
+                failures = delete_company(company, request.user, request.data)
         except IntegrityError as exc:
             raise DeletionConflict("Hay registros vinculados a otros datos. No se eliminó la empresa.") from exc
         if failures:
@@ -106,7 +112,7 @@ class CompanyViewSet(ModelViewSet):
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
-class CompanyRelationViewSet(ModelViewSet):
+class CompanyRelationViewSet(AuditedWriteMixin, ModelViewSet):
     """Base de relaciones empresariales con filtro y baja lógica."""
 
     permission_classes = (CompanyPermission,)

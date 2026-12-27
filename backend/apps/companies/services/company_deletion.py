@@ -9,6 +9,7 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework.exceptions import APIException, ValidationError
 
+from apps.notifications.models import NotificationRuleCompany, Notification, NotificationRead
 from apps.businesses.models import (
     Allocation, Business, Distribution, FinancialCategory, FinancialMovement,
     FinancialPeriodClose, Participation, Payment,
@@ -50,6 +51,9 @@ def deletion_groups(company):
     )
     # Primero las dependencias. Nunca se recorre hacia los catálogos o usuarios.
     return [
+        ("Lecturas de alertas", NotificationRead.objects.filter(notification__company=company)),
+        ("Alertas", Notification.objects.filter(company=company)),
+        ("Configuraciones de alertas", NotificationRuleCompany.objects.filter(company=company)),
         ("Pagos de utilidades", Payment.objects.filter(allocation__distribution__business__company=company)),
         ("Asignaciones", Allocation.objects.filter(distribution__business__company=company)),
         ("Repartos", Distribution.objects.filter(business__company=company)),

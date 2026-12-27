@@ -1,11 +1,15 @@
 from django.db import transaction
-from rest_framework.exceptions import ValidationError
+from django.utils import timezone
+from rest_framework.exceptions import AuthenticationFailed, ParseError, PermissionDenied, ValidationError
+from apps.audit.services.changes import AuditedWriteMixin
+from apps.audit.models import AuditLog
+from apps.audit.services.authentication import record_login
 from rest_framework.generics import GenericAPIView, RetrieveAPIView
 from rest_framework.permissions import AllowAny
 from rest_framework.response import Response
 from rest_framework.viewsets import ModelViewSet
 from rest_framework_simplejwt.authentication import JWTAuthentication
-from .models import Role, RoleModulePermission, User
+from .models import Role, RoleModulePermission, SessionAccess, User
 from .permissions import HasGlobalRole, IsGlobalAdministrator, module_levels
 from .serializers import LoginSerializer, CurrentUserSerializer, UserSerializer
 
@@ -21,8 +25,18 @@ class LoginView(GenericAPIView):
         pass
 
     def post(self, request):
-        serializer = self.get_serializer(data=request.data)
-        serializer.is_valid(raise_exception=True)
+        try:
+            serializer = self.get_serializer(data=request.data)
+            serializer.is_valid(raise_exception=True)
+        except (AuthenticationFailed, ParseError, ValidationError):
+            record_login(request, AuditLog.Action.LOGIN_FAILED)
+            raise
+        except PermissionDenied:
+            record_login(request, AuditLog.Action.ACCESS_DENIED, serializer.authenticated_user)
+            raise
+
+        SessionAccess.objects.filter(expires_at__lt=timezone.now()).delete()
+        record_login(request, AuditLog.Action.LOGIN, serializer.authenticated_user)
         return Response(serializer.validated_data)
 
 
@@ -34,7 +48,7 @@ class CurrentUserView(RetrieveAPIView):
         return self.request.user
 
 
-class UserViewSet(ModelViewSet):
+class UserViewSet(AuditedWriteMixin, ModelViewSet):
     queryset = User.objects.select_related("role").order_by("id")
     serializer_class = UserSerializer
     permission_classes = (IsGlobalAdministrator,)
@@ -44,7 +58,7 @@ class UserViewSet(ModelViewSet):
         instance.save(update_fields=("is_active",))
 
 
-class RolePermissionsView(GenericAPIView):
+class RolePermissionsView(AuditedWriteMixin, GenericAPIView):
     permission_classes = (IsGlobalAdministrator,)
 
     def get(self, request):

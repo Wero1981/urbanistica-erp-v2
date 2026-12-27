@@ -13,6 +13,7 @@ from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 from rest_framework.viewsets import GenericViewSet
 
+from apps.audit.services.changes import AuditedWriteMixin
 from apps.properties.permissions import PropertyPermission
 from apps.accounts.permissions import module_levels
 from apps.companies.services.company_context import get_active_company
@@ -48,6 +49,7 @@ from .documents import private_download
 
 
 class BusinessViewSet(
+    AuditedWriteMixin,
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.CreateModelMixin,

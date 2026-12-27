@@ -72,7 +72,7 @@ export default function RdvUrbSelectCompanyPage() {
     try {
       await selectCompany(id, request.signal);
       if (request.signal.aborted) return;
-      navigate("/datos", { replace: true });
+      navigate("/datos", { replace: true, state: { companyEntry: true } });
     } catch (err) {
       if (!request.signal.aborted) setSelectionError(rdvUrbApiError(err));
     } finally {

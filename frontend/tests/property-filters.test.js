@@ -23,3 +23,27 @@ test("Distingue superficie cero de datos ausentes y detecta rangos invertidos", 
   assert.equal(filter({ minimum: "20", maximum: "10" }).invalidRange, true);
   assert.deepEqual(filter({}).filtered, rows);
 });
+
+import { RDV_URB_EMPTY_VEHICLE_FILTERS, rdvUrbFilterVehicles } from "../src/modules/properties/utils/rdvUrbFilterProperties.js";
+import { rdvSortRows } from "../src/shared/utils/rdvSortRows.js";
+
+test("Filtra vehículos por tipo, marca, estado, año y NIV completo", () => {
+  const car = { vehicle_type: "Sedán", brand: "Marca", year: 2020, registration_state: "México", vin: "ABC123456XYZ" };
+  const vehicles = [car, { ...car, year: null }, { ...car, brand: "Otra" }];
+  const filters = { ...RDV_URB_EMPTY_VEHICLE_FILTERS, type: "Sedán", brand: "Marca", state: "México",
+    search: "123456", minimum: "2020", maximum: "2020" };
+  assert.deepEqual(rdvUrbFilterVehicles(vehicles, filters).filtered, [car]);
+  assert.equal(rdvUrbFilterVehicles(vehicles, { ...filters, maximum: "2019" }).invalidRange, true);
+  assert.equal(rdvUrbFilterVehicles(vehicles, { ...filters, state: "Otro" }).filtered.length, 0);
+  assert.equal(rdvUrbFilterVehicles(vehicles, RDV_URB_EMPTY_VEHICLE_FILTERS).filtered.length, 3);
+});
+
+test("Ordena superficies decimales y códigos sin alterar la lista y deja los vacíos al final", () => {
+  const data = [{ area: "1.9", id: 10 }, { area: null, id: 3 }, { area: "1.12", id: 2 }];
+  const columns = [{ key: "area", numeric: true }, { key: "code", value: row => "COD-" + row.id }];
+  const sorted = (key, direction) => rdvSortRows(data, { key, direction }, columns).map(row => row.id);
+  assert.deepEqual(sorted("area", "ascending"), [2, 10, 3]);
+  assert.deepEqual(sorted("area", "descending"), [10, 2, 3]);
+  assert.deepEqual(sorted("code", "ascending"), [2, 3, 10]);
+  assert.equal(data[0].id, 10);
+});

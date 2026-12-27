@@ -69,3 +69,17 @@ class RoleModulePermission(models.Model):
 
     class Meta:
         constraints = [models.UniqueConstraint(fields=["role", "module"], name="unique_role_module")]
+
+
+class SessionAccess(models.Model):
+    """Estado temporal por JWT. Solo conserva su identificador y fechas."""
+
+    jti = models.CharField(max_length=64, primary_key=True)
+    expires_at = models.DateTimeField(db_index=True)
+    previous_denial = models.DateTimeField(null=True)
+    last_denial = models.DateTimeField(null=True)
+    revoked_at = models.DateTimeField(null=True)
+    preventive = models.BooleanField(default=False)
+
+    class Meta:
+        db_table = "session_access"

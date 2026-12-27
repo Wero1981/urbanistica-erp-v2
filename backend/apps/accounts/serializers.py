@@ -9,6 +9,7 @@ from .permissions import module_levels, role_code
 
 
 class LoginSerializer(serializers.Serializer):
+    authenticated_user = None
     username = serializers.CharField(max_length=150)
     password = serializers.CharField(write_only=True, trim_whitespace=False)
 
@@ -16,6 +17,7 @@ class LoginSerializer(serializers.Serializer):
         user = authenticate(request=self.context.get("request"), **attrs)
         if user is None:
             raise AuthenticationFailed("El usuario o la contraseña no son correctos.")
+        self.authenticated_user = user
         if role_code(user) not in dict(Role.ROLE_CHOICES):
             raise PermissionDenied("El usuario no tiene un rol global válido.")
         return {"access": str(AccessToken.for_user(user))}

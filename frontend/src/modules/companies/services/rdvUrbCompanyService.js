@@ -18,14 +18,14 @@ import { rdvUrbApiClient } from "../../../core/http/rdvUrbApiClient.js";
  * @returns {Promise<{companies: Array}>} Un objeto con la lista de empresas.
  * @throws {Error} Si ocurre un error en la petición o la respuesta es inválida.
  */
-export async function rdvUrbGetCompanies({ includeInactive = false } = {}) {
+export async function rdvUrbGetCompanies({ includeInactive = false, signal } = {}) {
   const companies = [];
   let page = 1;
   let next;
   do {
 
     const params = includeInactive ? { page, include_inactive: true } : { page };
-    const { data } = await rdvUrbApiClient.get("/companies/", { params });
+    const { data } = await rdvUrbApiClient.get("/companies/", { params, signal });
     const rows = Array.isArray(data) ? data : data.results;
 
     if (!Array.isArray(rows)) throw new Error('Respuesta de empresas inválida.');

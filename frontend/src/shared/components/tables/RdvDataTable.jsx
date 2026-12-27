@@ -1,3 +1,4 @@
+import RdvSortableHeader from "./RdvSortableHeader.jsx";
 import { AlertCircle, Loader2 } from "lucide-react";
 
 /**
@@ -9,6 +10,8 @@ import { AlertCircle, Loader2 } from "lucide-react";
 
 export default function RdvDataTable({
   columns,
+  sort,
+  onSort,
   compact = false,
   data = [],
   rowKey = "id",
@@ -63,8 +66,10 @@ export default function RdvDataTable({
             <thead className="bg-surface-muted text-xs uppercase tracking-wide text-text-muted">
               <tr>
                 {columns.map((column) => (
-                  <th key={column.key} scope="col" className="px-5 py-4 font-semibold">
-                    {column.header}
+                  <th key={column.key} scope="col" aria-sort={sort?.key === column.key ? sort.direction : undefined} className="px-5 py-4 font-semibold">
+                    {onSort && column.sortable
+                      ? <RdvSortableHeader column={column} sort={sort} onSort={onSort}/>
+                      : column.header}
                   </th>
                 ))}
               </tr>
