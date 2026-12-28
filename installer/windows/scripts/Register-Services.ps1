@@ -15,10 +15,13 @@ param(
     [hashtable]$BackendEnvironment,
 
     [Parameter(Mandatory)]
-    [hashtable]$WebEnvironment
+    [hashtable]$WebEnvironment,
+    [switch]$DatabaseOnly,
+    [switch]$Restricted
 )
 
-$ErrorActionPreference = "Stop"
+. "$PSScriptRoot/Common.ps1"
+if (!$Paths.ERP_BACKEND_PORT) { $Paths.ERP_BACKEND_PORT = '8000' }
 
 function Register-ErpService {
     param(
@@ -42,7 +45,7 @@ function Register-ErpService {
     [xml]$config = Get-Content $Template -Raw
 
     foreach ($node in $config.service.ChildNodes) {
-        if ($node.NodeType -ne "Element") {
+        if ($node.NodeType -ne "Element" -or $node.HasAttributes) {
             continue
         }
 
@@ -76,7 +79,17 @@ function Register-ErpService {
         throw "Error al registrar $ServiceId"
     }
 
+    if ($Restricted) {
+        Invoke-Checked sc.exe @('sidtype', $ServiceId, 'unrestricted')
+        Invoke-Checked sc.exe @('config', $ServiceId, 'obj=', 'NT AUTHORITY\LocalService')
+        Grant-ErpAccess $directory $ServiceId RX
+    }
     Write-Host "Servicio registrado: $ServiceId"
+}
+
+if ($DatabaseOnly) {
+    Register-ErpService UrbanisticaDB (Join-Path $ConfigRoot "database-service.xml.template") @{}
+    return
 }
 
 Register-ErpService `

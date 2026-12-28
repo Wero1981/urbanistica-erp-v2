@@ -3,9 +3,9 @@
     <name>Urbanistica ERP - Backend</name>
     <description>Servidor Django de Urbanistica ERP</description>
 
-    <executable>%ERP_PYTHON_ROOT%\Scripts\waitress-serve.exe</executable>
+    <executable>%ERP_PYTHON_ROOT%\python.exe</executable>
 
-    <arguments>--listen=127.0.0.1:8000 --trusted-proxy=127.0.0.1 --trusted-proxy-count=1 --trusted-proxy-headers=x-forwarded-proto --clear-untrusted-proxy-headers config.wsgi:application</arguments>
+    <arguments>-m waitress --listen=127.0.0.1:%ERP_BACKEND_PORT% --trusted-proxy=127.0.0.1 --trusted-proxy-count=1 --trusted-proxy-headers=x-forwarded-proto --clear-untrusted-proxy-headers config.wsgi:application</arguments>
 
     <workingdirectory>%ERP_BACKEND_ROOT%</workingdirectory>
 

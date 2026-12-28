@@ -1,35 +1,18 @@
-param(
-    [Parameter(Mandatory)]
-    [string]$ServiceRoot
-)
-
-$ErrorActionPreference = "Stop"
-
-& "$PSScriptRoot/Stop-Services.ps1"
-
-foreach ($name in @(
-    "UrbanisticaWeb",
-    "UrbanisticaBackend"
-)) {
-    $service = Get-Service `
-        -Name $name `
-        -ErrorAction SilentlyContinue
-
-    if (-not $service) {
-        continue
+param([Parameter(Mandatory)][string]$ServiceRoot, [switch]$IncludeDatabase)
+. "$PSScriptRoot/Common.ps1"
+$names = @('UrbanisticaWeb','UrbanisticaBackend')
+if ($IncludeDatabase) { $names += 'UrbanisticaDB' }
+foreach ($name in $names) {
+    if (!(Test-ErpOwner $name $ServiceRoot)) { continue }
+    $service = Get-Service $name
+    if ($service.Status -ne 'Stopped') {
+        Stop-Service $name
+        $service.WaitForStatus('Stopped', [TimeSpan]::FromSeconds(100))
     }
-
-    $wrapper = Join-Path $ServiceRoot "$name/$name.exe"
-
-    if (-not (Test-Path $wrapper)) {
-        throw "No se encontro el ejecutable de $name"
+    $service.Dispose()
+    Invoke-Checked "$ServiceRoot\$name\$name.exe" @('uninstall')
+    for ($i=0; $i -lt 30 -and (Get-Service $name -ErrorAction SilentlyContinue); $i++) {
+        Start-Sleep -Milliseconds 500
     }
-
-    & $wrapper uninstall
-
-    if ($LASTEXITCODE -ne 0) {
-        throw "Error al eliminar $name"
-    }
-
-    Write-Host "Servicio eliminado: $name"
+    if (Get-Service $name -ErrorAction SilentlyContinue) { throw "No se pudo retirar $name" }
 }

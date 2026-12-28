@@ -7,9 +7,9 @@
         root "{$ERP_CADDY_STORAGE}"
     }
 }
-https://{$ERP_HOSTNAME}:{$ERP_HTTPS_PORT} {
+https://{$ERP_HOSTNAME}:{$ERP_HTTPS_PORT} {$ERP_EXTRA_SITES} {
 
-    bind 127.0.0.1
+    bind {$ERP_BIND:127.0.0.1}
 
     tls internal
 
@@ -17,7 +17,8 @@ https://{$ERP_HOSTNAME}:{$ERP_HTTPS_PORT} {
 
     @api path /api /api/*
     handle @api {
-        reverse_proxy 127.0.0.1:8000
+        header >Cache-Control "private, no-store"
+        reverse_proxy 127.0.0.1:{$ERP_BACKEND_PORT:8000}
     }
 
     handle_path /static/* {
@@ -25,13 +26,14 @@ https://{$ERP_HOSTNAME}:{$ERP_HTTPS_PORT} {
         file_server
     }
 
-    @private path /private /private/* /media /media/* /company-documents /company-documents/* /property-documents /property-documents/*
+    @private path /legacy /legacy/* /system-report /system-report/* /private /private/* /media /media/* /company-documents /company-documents/* /property-documents /property-documents/*
 
     handle @private {
         respond 404
     }
 
     handle {
+        header Cache-Control "no-cache"
         root * "{$ERP_FRONTEND_ROOT}"
         try_files {path} /index.html
         file_server

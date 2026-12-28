@@ -1,0 +1,13 @@
+<service>
+    <id>UrbanisticaDB</id>
+    <name>Urbanistica ERP - MariaDB</name>
+    <executable>%ERP_DB_ROOT%\bin\mariadbd.exe</executable>
+    <arguments>--defaults-file="%ERP_CONFIG_ROOT%\my.ini" --console</arguments>
+    <workingdirectory>%ERP_DB_ROOT%</workingdirectory>
+    <startmode>Automatic</startmode>
+    <onfailure action="restart" delay="10 sec"/>
+    <resetfailure>1 hour</resetfailure>
+    <stoptimeout>90 sec</stoptimeout>
+    <logpath>%ERP_LOG_ROOT%\Database</logpath>
+    <log mode="roll"/>
+</service>
