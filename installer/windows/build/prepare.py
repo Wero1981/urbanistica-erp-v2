@@ -6,7 +6,6 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
-from urllib.request import urlopen
 from zipfile import ZipFile
 
 WINDOWS = Path(__file__).resolve().parents[1]
@@ -26,8 +25,17 @@ def dependencies(cache):
     for name, record in LOCK.items():
         path = cache / name
         if not path.exists():
-            with urlopen(record["url"], timeout=120) as response, path.open("xb") as output:
-                shutil.copyfileobj(response, output)
+            print(f"Descargando {name}", flush=True)
+            urls = [record["url"]]
+            if name.startswith("mariadb-"):
+                urls.extend([f"https://mirror.mariadb.org/mariadb-10.11.18/winx64-packages/{name}",
+                             f"https://downloads.mariadb.org/rest-api/mariadb/10.11.18/{name}"])
+            for url in urls:
+                download = subprocess.run(["curl", "-fsSL", "--proto", "=https", "--max-time", "240",
+                                           "--retry", "2", "--output", str(path), url])
+                if not download.returncode:
+                    break
+            download.check_returncode()
         with path.open("rb") as stream:
             if hashlib.file_digest(stream, "sha256").hexdigest() != record["sha256"]:
                 raise RuntimeError(f"Integridad incorrecta: {name}")
