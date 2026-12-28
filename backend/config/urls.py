@@ -18,6 +18,7 @@ users_router.register(
 urlpatterns = [
     path("admin/", admin.site.urls),
     path("api/auth/", include("apps.accounts.urls")),
+    path("api/system-settings/", include("apps.system_settings.urls")),
     path("api/audit/", include("apps.audit.urls")),
     path("api/notifications/", include("apps.notifications.urls")),
     path("api/locations/", include("apps.locations.urls")),

@@ -62,3 +62,82 @@ No se habilitó una pantalla CRUD nueva en frontend: se conservó la interfaz ex
 Para repetir las pruebas con la configuración habitual, el entorno debe proporcionar una base de pruebas independiente con permisos de creación/eliminación para el usuario de pruebas. No usar la base de aplicación como TEST.NAME.
 
 El contrato se comprueba con JWT real y solicitudes DRF, incluyendo CORS, roles, cambios de rol, baja, validación y paginación. No se realizó un recorrido visual de navegador con credenciales reales ni se insertaron datos reales para hacerlo. La limitación de permisos de la base de pruebas habitual sigue pendiente del entorno.
+
+## Configuración del sistema
+
+La pantalla global se encuentra en `/administracion/sistema`. Aplicar la migración
+`system_settings.0001_initial` una vez por instalación. Crea una fila con UUID v4
+permanente. Conservarla en restauraciones de la misma instalación. La fecha de la
+migración no representa la fecha de instalación.
+
+### API v2
+
+`/api/system-settings/` requiere JWT del administrador global activo. No requiere
+empresa e ignora `X-Company-ID`. Sin sesión válida devuelve 401 y con otro rol 403.
+Los rechazos siguen el control de sesión general.
+
+- `GET` devuelve 200 y un objeto JSON con `general`, `network`, `storage`, `updates` y
+  `devices`. La respuesta lleva `Cache-Control: no-store`.
+- `PATCH` admite exclusivamente `{"name":"Nombre de instalación"}`. Devuelve 200 con
+  el nombre recortado o 400 por campos adicionales, nombre vacío o más de 120
+  caracteres. Cada cambio efectivo guarda el valor previo y el nuevo en Auditoría
+  dentro de la misma transacción. El UUID es de solo lectura.
+- `general` contiene `installation_id` (UUID), `name`, `environment` (development,
+  staging o production), `version`, `installed_at` y `status`. Los tres primeros
+  provienen de Django. Los restantes proceden del informe.
+- `network` añade `primary_url` y `alternative_url` al bloque del informe.
+  Los demás bloques conservan su forma. Campos ausentes o nulos se muestran como
+  «Pendiente de configuración». Una lista vacía indica una consulta sin resultados.
+
+### Informe público del instalador Windows y mantenimiento
+
+El instalador podrá obtener el UUID por GET autorizado y configurar
+`ERP_SYSTEM_REPORT_PATH` con la ruta local de un archivo JSON UTF-8 de hasta 1 MiB
+legible por Django. Reservar escritura al instalador y mantenimiento. Reemplazar
+el archivo completo de forma atómica. El lector lo consulta en cada GET. Si falta,
+es inválido o pertenece a otra instalación, se conserva la información propia de
+Django y se omiten las mediciones. Solo se proyectan campos declarados. No incluir
+secretos, URLs con credenciales, variables de entorno, rutas autenticadas ni logs.
+No existe un endpoint para subir informes.
+
+El documento raíz exige `installation_id` idéntico al UUID de la base. Los demás
+campos son opcionales. Fechas ISO 8601 con zona horaria, indicadores booleanos
+o null si se desconocen, versiones y estados en texto público, cantidades enteras.
+
+| Bloque | Campos |
+| --- | --- |
+| Raíz | installation_id, version, installed_at, status, network, storage, updates, devices |
+| network | hostname, host_os, dns, ip, previous_ip, assignment (static o dhcp), port (1–65535), protocol (http o https), changed_at |
+| network, indicadores | host_lan_verified, dns_ok, certificate_ok, alternative_certificate_ok, primary_available, alternative_available, services_ok, autostart |
+| storage | directory (directorio externo fijado al instalar), total, used, available (bytes), writable (booleano), status |
+| updates | available_version, channel, checked_at, status, notes, progress (0–100), history (lista de objetos con version, installed_at y status) |
+| devices | Lista de objetos con name, agent_version, printers (lista de nombres), default_printer, connected (booleano) y last_seen |
+
+El productor debe informar el nombre real del anfitrión y su DNS de acceso si lo hay.
+Se usa DNS en primer lugar y, en su ausencia, el nombre del servidor. Ambos enlaces
+requieren protocolo y puerto externos. La alternativa admite IPv4 privada RFC 1918
+con `host_lan_verified=true` únicamente tras verificar que pertenece al adaptador
+LAN del anfitrión. Excluir loopback, puentes Docker y nombres de contenedor.
+Ante un cambio de IP, trasladar la anterior a `previous_ip`, actualizar `ip` y
+`changed_at` y reiniciar las comprobaciones de disponibilidad y certificado hasta
+volver a validarlas. El administrador puede volver a consultar sin recargar la página.
+Django no comprueba la red ni modifica la configuración del equipo.
+
+La consulta, programación e instalación mediante GitHub Releases y GHCR quedan
+pendientes de un servicio independiente de la IP local y de autorización administrativa.
+También quedan pendientes el instalador del Device Agent y los escáneres. Sus acciones
+no tienen endpoints operativos.
+
+### Archivos de esta entrega
+
+- `backend/apps/system_settings/` contiene models.py, migrations/0001_initial.py,
+  report.py, views.py, urls.py, tests.py y los inicializadores de paquete.
+- `backend/config/settings.py` y `urls.py` registran el módulo y su ruta.
+  `backend/apps/audit/services/audit.py` y `denials.py` integran cambios y rechazos.
+- `frontend/src/app/layouts/RdvUrbAdministrationLayout.jsx` y
+  `frontend/src/app/routes/RdvUrbAppRouter.jsx` registran navegación y ruta.
+- `frontend/src/modules/system-settings/` reúne index.js, RdvUrbSystemSettingsPage.jsx,
+  RdvUrbServerNetwork.jsx, RdvUrbSystemFields.jsx, useRdvUrbSystemSettings.js,
+  rdvUrbSystemSettingsService.js, rdvUrbSystemValues.js y rdvUrbAccessQr.js.
+- `frontend/tests/system-settings.test.js` comprueba advertencias y QR.
+  `backend/docs/API-V2.md` contiene el contrato.

@@ -128,6 +128,7 @@ INSTALLED_APPS = [
 
     # Auditoría y notificaciones
     "apps.audit.apps.AuditConfig",
+    "apps.system_settings",
     "apps.notifications.apps.NotificationsConfig",
 
 ]
@@ -294,3 +295,6 @@ CSRF_TRUSTED_ORIGINS = [
     ).split(",")
     if origin.strip()
 ]
+
+# Informe público del instalador y del servicio del anfitrión.
+SYSTEM_REPORT_PATH = os.getenv("ERP_SYSTEM_REPORT_PATH")

@@ -9,6 +9,7 @@ from ..models import AuditLog
 
 # Solo se admiten campos escalares revisados para cada modelo.
 _AUDITED_FIELDS = {
+    "system_settings.installation": ("name",),
     "accounts.user": ("username", "role_id", "is_active"),
     "accounts.rolemodulepermission": ("role_id", "module", "level"),
     "companies.company": ("name", "trade_name", "prefix", "company_type", "tax_regime",

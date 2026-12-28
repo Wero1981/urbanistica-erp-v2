@@ -46,6 +46,7 @@ import { RdvUrbNotificationsPage, RdvUrbNotificationSettingsPage } from "../../m
 import RdvUrbAdministrationLayout from "../layouts/RdvUrbAdministrationLayout.jsx";
 import useRdvUrbGlobalNavigation from "../hooks/useRdvUrbGlobalNavigation.js";
 import { RdvUrbAuditLog } from "../../modules/audit/index.js";
+import { RdvUrbSystemSettingsPage } from "../../modules/system-settings/index.js";
 import RdvUrbAdministrationPage from "../pages/RdvUrbAdministrationPage.jsx";
 import ModulePlaceholder from "../../pages/ModulePlaceholder.jsx";
 
@@ -353,6 +354,7 @@ function RdvUrbRoutes() {
               <Route index element={<RdvUrbAdministrationPage/>}/>
               <Route path="alertas" element={<RdvUrbNotificationSettingsPage/>}/>
               <Route path="auditoria" element={<RdvUrbAuditLog/>}/>
+              <Route path="sistema" element={<RdvUrbSystemSettingsPage/>}/>
             </Route>
             <Route path="/alertas" element={<RdvUrbNotificationsRoute/>}/>
           </Route>
