@@ -487,9 +487,10 @@ jobs:
             curl.exe --version
             $ready = $false
 
-            for ($i = 0; $i -lt 30; $i++) {
+            for ($i = 0; $i -lt 5; $i++) {
               curl.exe --silent --show-error --fail `
                 --ipv4 `
+              --ssl-revoke-best-effort `
                 --cacert "$certificate" `
                 --connect-timeout 3 `
                 --max-time 5 `
@@ -514,6 +515,7 @@ jobs:
             Write-Host "Frontend HTTPS OK"
 
             $status = curl.exe --silent --show-error `
+              --ssl-revoke-best-effort `
               --cacert "$certificate" `
               --max-time 10 `
               --output NUL `
@@ -535,6 +537,7 @@ jobs:
 
             $login = $credentials | curl.exe `
               --silent --show-error --fail `
+              --ssl-revoke-best-effort `
               --cacert "$certificate" `
               --max-time 10 `
               --header "Content-Type: application/json" `
@@ -555,6 +558,7 @@ jobs:
 
             $profile = curl.exe `
               --silent --show-error --fail `
+              --ssl-revoke-best-effort `
               --cacert "$certificate" `
               --max-time 10 `
               --header "Authorization: Bearer $token" `
@@ -579,6 +583,7 @@ jobs:
 
             $status = curl.exe `
               --silent --show-error `
+              --ssl-revoke-best-effort `
               --cacert "$certificate" `
               --max-time 10 `
               --header "Authorization: Bearer $token" `
@@ -594,6 +599,7 @@ jobs:
 
             $status = curl.exe `
               --silent --show-error `
+              --ssl-revoke-best-effort `
               --cacert "$certificate" `
               --max-time 10 `
               --header "Authorization: Bearer invalid-token" `
