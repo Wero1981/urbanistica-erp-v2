@@ -1,5 +1,6 @@
 import json
-from tempfile import NamedTemporaryFile
+from pathlib import Path
+from tempfile import TemporaryDirectory
 
 from rest_framework.test import APITestCase
 
@@ -39,18 +40,25 @@ class SettingsTests(APITestCase):
 
     def test_report(self):
         self.login(Role.ADMINISTRADOR)
-        with NamedTemporaryFile("w") as source, self.settings(SYSTEM_REPORT_PATH=source.name):
+        with TemporaryDirectory() as directory, self.settings(
+            SYSTEM_REPORT_PATH=Path(directory) / "Informe de instalación.json"
+        ):
+            source = Path(directory) / "Informe de instalación.json"
             self.assertIsNone(self.client.get(self.url).json()["network"]["primary_url"])
-            json.dump({"installation_id": str(Installation.objects.get().installation_id),
+            report = {"installation_id": str(Installation.objects.get().installation_id),
                        "network": {"hostname": "erp", "protocol": "https", "port": 443,
                                    "ip": "192.168.1.5", "host_lan_verified": True, "secret": "hidden"},
-                       "devices": [{"name": "PC", "token": "hidden"}]}, source)
-            source.flush()
+                       "devices": [{"name": "PC", "token": "hidden"}]}
+            source.write_text(json.dumps(report), encoding="utf-8")
             response = self.client.get(self.url)
             self.assertNotIn(b"hidden", response.content)
             network = response.json()["network"]
             self.assertEqual(network["primary_url"], "https://erp/")
             self.assertEqual(network["alternative_url"], "https://192.168.1.5/")
+            report["installation_id"] = "otra-instalacion"
+            for value in (json.dumps(report), "{"):
+                source.write_text(value, encoding="utf-8")
+                self.assertIsNone(self.client.get(self.url).json()["network"]["primary_url"])
 
     def test_unsafe_hosts(self):
         for host in ("localhost", "127.0.0.1", "host.docker.internal", "user@erp", "erp/path"):

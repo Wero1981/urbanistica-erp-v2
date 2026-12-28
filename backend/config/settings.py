@@ -17,6 +17,8 @@ from pathlib import Path
 from dotenv import load_dotenv
 from django.core.exceptions import ImproperlyConfigured
 
+from .storage import check_private_roots
+
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / ".env")
@@ -237,6 +239,16 @@ STATIC_ROOT = Path(
 # ============================================================
 
 PRIVATE_ROOT = Path(os.getenv("DJANGO_PRIVATE_ROOT") or BASE_DIR / "private").resolve()
+# Sin una raíz histórica explícita se conserva la ubicación predeterminada de Django.
+legacy_root = os.getenv("DJANGO_LEGACY_MEDIA_ROOT", "").strip()
+if legacy_root:
+    MEDIA_ROOT = Path(legacy_root).resolve()
+
+check_private_roots(STATIC_ROOT, PRIVATE_ROOT, MEDIA_ROOT if legacy_root else None)
+STORAGES = {
+    "default": {"BACKEND": "config.storage.LegacyDocumentStorage"},
+    "staticfiles": {"BACKEND": "django.contrib.staticfiles.storage.StaticFilesStorage"},
+}
 
 COMPANY_DOCUMENT_ROOT = PRIVATE_ROOT / "company-documents"
 

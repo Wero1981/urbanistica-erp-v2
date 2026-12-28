@@ -1,0 +1,13 @@
+# Compartir las versiones del ERP sin instalar Gunicorn.
+-c requirements.txt
+asgiref
+Django
+django-cors-headers
+djangorestframework
+djangorestframework_simplejwt
+mysqlclient
+PyJWT
+python-dotenv
+sqlparse
+tzdata==2026.6
+waitress==3.0.2
