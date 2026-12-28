@@ -265,3 +265,31 @@ jobs:
           if-no-files-found: error
           retention-days: 7
 
+      - name: Install Caddy
+        run: |
+          choco install caddy --yes --no-progress
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Error al instalar Caddy"
+          }
+
+          caddy version
+
+      - name: Validate Caddy configuration
+        working-directory: ${{ github.workspace }}
+        run: |
+          $env:ERP_FRONTEND_ROOT = (
+            Join-Path $env:GITHUB_WORKSPACE "frontend/dist"
+          ).Replace('\', '/')
+
+          $env:ERP_STATIC_ROOT = (
+            Join-Path $env:GITHUB_WORKSPACE "backend/staticfiles"
+          ).Replace('\', '/')
+
+          caddy validate `
+            --config installer/windows/config/Caddyfile.template `
+            --adapter caddyfile
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Configuracion Caddy no valida"
+          }

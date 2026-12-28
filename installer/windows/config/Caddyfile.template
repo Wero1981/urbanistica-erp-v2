@@ -1,0 +1,30 @@
+{
+    auto_https off
+    admin off
+}
+
+http://127.0.0.1:8080 {
+
+    encode gzip
+
+    @api path /api /api/*
+    handle @api {
+        reverse_proxy 127.0.0.1:8000
+    }
+
+    handle_path /static/* {
+        root * "{$ERP_STATIC_ROOT}"
+        file_server
+    }
+
+    @private path /private /private/* /media /media/* /company-documents/* /property-documents/*
+    handle @private {
+        respond 404
+    }
+
+    handle {
+        root * "{$ERP_FRONTEND_ROOT}"
+        try_files {path} /index.html
+        file_server
+    }
+}
