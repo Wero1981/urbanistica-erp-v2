@@ -16,7 +16,7 @@ jobs:
   backend-windows:
     name: Backend - Windows x64
     runs-on: windows-2022
-    timeout-minutes: 20
+    timeout-minutes: 30
 
     env:
       APP_ENV: development
@@ -101,4 +101,53 @@ jobs:
           if ($LASTEXITCODE -ne 0) {
             throw "No se pudo establecer la conexion administrativa"
           }
+      - name: Initialize MariaDB database
+        run: |
+          $mariadb = "C:\Program Files\MariaDB 10.11\bin\mariadb.exe"
+
+          $sql = @"
+          CREATE DATABASE IF NOT EXISTS urbanistica_ci
+            CHARACTER SET utf8mb4
+            COLLATE utf8mb4_unicode_ci;
+
+          CREATE USER IF NOT EXISTS 'urbanistica_ci'@'localhost'
+            IDENTIFIED BY 'CiWindowsTest2026';
+
+          GRANT ALL PRIVILEGES ON urbanistica_ci.*
+            TO 'urbanistica_ci'@'localhost';
+
+          GRANT ALL PRIVILEGES ON test_urbanistica_ci.*
+            TO 'urbanistica_ci'@'localhost';
+          "@
+
+          $sql | & $mariadb --host=127.0.0.1 --port=3306 --user=root
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Error al inicializar MariaDB"
+          }
+
+      - name: Validate Django configuration
+        run: |
+          python manage.py check --database default
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          python manage.py makemigrations --check --dry-run
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Apply database migrations
+        run: |
+          python manage.py migrate --noinput
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          python manage.py migrate --check
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Verify installation status
+        run: python manage.py installation_status
+
+      - name: Run Django tests
+        run: python manage.py test --noinput
+
+      - name: Collect static files
+        run: python manage.py collectstatic --noinput
 
