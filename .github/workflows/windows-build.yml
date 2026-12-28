@@ -422,6 +422,9 @@ jobs:
       - name: Test trusted HTTPS connection
         working-directory: ${{ github.workspace }}
         run: |
+          $env:DJANGO_HTTPS_ENABLED = "true"
+          $env:DJANGO_TRUST_PROXY = "true"
+          $env:DJANGO_CSRF_TRUSTED_ORIGINS = "https://localhost:8443"
           $env:ERP_HOSTNAME = "localhost"
           $env:ERP_HTTPS_PORT = "8443"
 
@@ -443,7 +446,13 @@ jobs:
           try {
             $backend = Start-Process `
               -FilePath "waitress-serve.exe" `
-              -ArgumentList "--listen=127.0.0.1:8000", "config.wsgi:application" `
+              -ArgumentList `
+                "--listen=127.0.0.1:8000", `
+                "--trusted-proxy=127.0.0.1", `
+                "--trusted-proxy-count=1", `
+                "--trusted-proxy-headers=x-forwarded-proto", `
+                "--clear-untrusted-proxy-headers", `
+                "config.wsgi:application" `
               -WorkingDirectory "$env:GITHUB_WORKSPACE/backend" `
               -RedirectStandardError "$env:RUNNER_TEMP/https-backend.log" `
               -PassThru
