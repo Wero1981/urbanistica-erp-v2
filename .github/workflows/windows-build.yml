@@ -660,3 +660,21 @@ jobs:
             Get-Content "$env:RUNNER_TEMP/https-backend.log" `
               -ErrorAction SilentlyContinue
           }
+
+      - name: Validate Windows service templates
+        working-directory: ${{ github.workspace }}
+        run: |
+          $templates = @(
+            "installer/windows/config/backend-service.xml.template",
+            "installer/windows/config/web-service.xml.template"
+          )
+
+          foreach ($file in $templates) {
+            [xml]$config = Get-Content $file -Raw
+
+            if (-not $config.service.id) {
+              throw "Identificador de servicio no encontrado"
+            }
+
+            Write-Host "Servicio validado: $($config.service.id)"
+          }

@@ -1,0 +1,22 @@
+<service>
+    <id>UrbanisticaWeb</id>
+    <name>Urbanistica ERP - Web</name>
+    <description>Servidor web HTTPS de Urbanistica ERP</description>
+
+    <executable>%ERP_CADDY_ROOT%\caddy.exe</executable>
+
+    <arguments>run --config "%ERP_CONFIG_ROOT%\Caddyfile" --adapter caddyfile</arguments>
+
+    <workingdirectory>%ERP_CADDY_ROOT%</workingdirectory>
+
+    <startmode>Automatic</startmode>
+    <depend>UrbanisticaBackend</depend>
+
+    <onfailure action="restart" delay="10 sec"/>
+    <resetfailure>1 hour</resetfailure>
+
+    <stoptimeout>30 sec</stoptimeout>
+
+    <logpath>%ERP_LOG_ROOT%\Web</logpath>
+    <log mode="roll"/>
+</service>
