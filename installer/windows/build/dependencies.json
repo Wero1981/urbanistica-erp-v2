@@ -1,0 +1,55 @@
+{
+  "WinSW-x64.exe": {
+    "url": "https://github.com/winsw/winsw/releases/download/v2.12.0/WinSW-x64.exe",
+    "sha256": "05b82d46ad331cc16bdc00de5c6332c1ef818df8ceefcd49c726553209b3a0da"
+  },
+  "caddy_2.10.2_windows_amd64.zip": {
+    "url": "https://github.com/caddyserver/caddy/releases/download/v2.10.2/caddy_2.10.2_windows_amd64.zip",
+    "sha256": "9fd1ef9be5d9b05852b66ccc25f96f23d8651bcab20779861a745bdffa273722"
+  },
+  "python-3.12.10-embed-amd64.zip": {
+    "url": "https://www.python.org/ftp/python/3.12.10/python-3.12.10-embed-amd64.zip",
+    "sha256": "4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
+  },
+  "mariadb-10.11.18-winx64.zip": {
+    "url": "https://archive.mariadb.org/mariadb-10.11.18/winx64-packages/mariadb-10.11.18-winx64.zip",
+    "sha256": "1e36bb0834718e56fd53e150978b55429e5da921a97c07c16b41086c0c61099c"
+  },
+  "openssl-3.5.4.zip": {
+    "url": "https://download.firedaemon.com/FireDaemon-OpenSSL/openssl-3.5.4.zip",
+    "sha256": "78d73d02ddd56514da45769bf0694871306b219099a756a45459fcaa3dfa35a6"
+  },
+  "asgiref-3.13.0-py3-none-any.whl": {
+    "sha256": "f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d"
+  },
+  "django-6.1.3-py3-none-any.whl": {
+    "sha256": "a0530e3fdac55d34ccc5893c36f6c57d7a7083064f3d414537e51473648b3290"
+  },
+  "django_cors_headers-4.9.0-py3-none-any.whl": {
+    "sha256": "15c7f20727f90044dcee2216a9fd7303741a864865f0c3657e28b7056f61b449"
+  },
+  "djangorestframework-3.18.3-py3-none-any.whl": {
+    "sha256": "8544bb674846731b1e3c9b309236ee1dc412905a0aa725be2ec193ca950a7d12"
+  },
+  "djangorestframework_simplejwt-5.5.1-py3-none-any.whl": {
+    "sha256": "2c30f3707053d384e9f315d11c2daccfcb548d4faa453111ca19a542b732e469"
+  },
+  "mysqlclient-2.3.1-cp312-cp312-win_amd64.whl": {
+    "sha256": "1008dc952b6e501b442c78e918ce7216aa0496308e3bcbca63dd3d10608f4b7e"
+  },
+  "pyjwt-2.15.1-py3-none-any.whl": {
+    "sha256": "42d59d631f7768a1028a64c7ff581a9bf7519804daf91fc5b6c56e30eec5e193"
+  },
+  "python_dotenv-1.2.4-py3-none-any.whl": {
+    "sha256": "42269a8a5b3fd54ffa6f3d84b18abed50064717576b4ecf03dc4a55d8aa04fdc"
+  },
+  "sqlparse-0.6.1-py3-none-any.whl": {
+    "sha256": "3be5a72d04c873d690d7c6dedd33d6fae2ef82759881ceec02fc2efd0cba564f"
+  },
+  "tzdata-2026.6-py2.py3-none-any.whl": {
+    "sha256": "0a10eec6e13ef16b627fabed9a5f2ba61a62b1c67f327305f4e7e412a70b4aec"
+  },
+  "waitress-3.0.2-py3-none-any.whl": {
+    "sha256": "c56d67fd6e87c2ee598b76abdd4e96cfad1f24cacdea5078d382b1f9d7b5ed2e"
+  }
+}
