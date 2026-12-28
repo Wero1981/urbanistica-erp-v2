@@ -34,6 +34,7 @@ Source: "{#Payload}\*"; DestDir: "{app}\{#BuildId}"; Flags: recursesubdirs creat
 var
   Docs: TInputDirWizardPage;
   ResultText: String;
+  SetupFailed: Boolean;
 
 function PowerShell: String;
 begin
@@ -77,6 +78,7 @@ procedure CurStepChanged(CurStep: TSetupStep);
 var
   Args, AdminFile: String;
   Code: Integer;
+  Success: Boolean;
   Lines: TArrayOfString;
   I: Integer;
 begin
@@ -86,8 +88,17 @@ begin
     '" -Documents "' + RemoveBackslashUnlessRoot(Docs.Values[0]) + '"';
   AdminFile := ExpandConstant('{param:ADMINFILE|}');
   if AdminFile <> '' then Args := Args + ' -AdminFile "' + AdminFile + '"';
-  if not Exec(PowerShell, Args, ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, Code) or (Code <> 0) then
-    RaiseException('No se pudo configurar Urbanística ERP. Consulte el diagnóstico del instalador.');
+  SetupFailed := True;
+  if WizardSilent then
+    Success := ExecAndLogOutput(PowerShell, Args, ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code, nil)
+  else
+    Success := Exec(PowerShell, Args, ExpandConstant('{app}'), SW_SHOW, ewWaitUntilTerminated, Code);
+  if (not Success) or (Code <> 0) then begin
+    ResultText := 'Instalación incompleta. Consulte el diagnóstico antes de reintentar.';
+    Log(ResultText);
+    exit;
+  end;
+  SetupFailed := False;
   if LoadStringsFromFile(ExpandConstant('{commonappdata}\UrbanisticaERP\Public\resultado.txt'), Lines) then
     for I := 0 to GetArrayLength(Lines) - 1 do ResultText := ResultText + Lines[I] + #13#10;
 end;
@@ -97,12 +108,18 @@ begin
   if CurPageID = wpFinished then WizardForm.FinishedLabel.Caption := ResultText;
 end;
 
-function InitializeUninstall: Boolean;
+function GetCustomSetupExitCode: Integer;
+begin
+  if SetupFailed then Result := 10 else Result := 0;
+end;
+
+procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
 var
   Code: Integer;
 begin
-  Result := Exec(PowerShell, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+  if CurUninstallStep <> usUninstall then exit;
+  if not Exec(PowerShell, '-NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     ExpandConstant('{app}\{#BuildId}\scripts\Uninstall.ps1') + '"',
-    ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) and (Code = 0);
-  if not Result then MsgBox('No fue posible retirar los servicios. Se conservarán los datos.', mbError, MB_OK);
+    ExpandConstant('{app}'), SW_HIDE, ewWaitUntilTerminated, Code) or (Code <> 0) then
+    RaiseException('No fue posible retirar los servicios. Se conservarán los datos.');
 end;

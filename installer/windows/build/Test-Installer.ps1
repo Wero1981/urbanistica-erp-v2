@@ -17,9 +17,9 @@ $password = [guid]::NewGuid().ToString() + 'P!9'
 
 function Invoke-Setup($Exe, $Options) {
     $process = Start-Process $Exe -ArgumentList "/VERYSILENT /NORESTART /SUPPRESSMSGBOXES /LOG=`"$env:RUNNER_TEMP\erp-setup.log`" $Options" -PassThru -Wait
-    if ($process.ExitCode -ne 0) {
+    if ($process.ExitCode -ne 0 -or ($Exe -eq $Installer -and !(Test-Path "$state\settings.json"))) {
         if (Test-Path "$state\error.txt") { Get-Content "$state\error.txt" }
-        Get-Content "$env:RUNNER_TEMP\erp-setup.log" -Tail 18
+        Get-Content "$env:RUNNER_TEMP\erp-setup.log" -Tail 35
         throw "Fallo de instalacion $($process.ExitCode)"
     }
 }
