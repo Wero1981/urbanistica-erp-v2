@@ -392,3 +392,25 @@ jobs:
             Get-Content "$env:RUNNER_TEMP/caddy-error.log" `
               -ErrorAction SilentlyContinue
           }
+
+      - name: Validate Caddy HTTPS configuration
+        working-directory: ${{ github.workspace }}
+        run: |
+          $env:ERP_HOSTNAME = "localhost"
+          $env:ERP_HTTPS_PORT = "8443"
+
+          $env:ERP_FRONTEND_ROOT = (
+            Join-Path $env:GITHUB_WORKSPACE "frontend/dist"
+          ).Replace('\', '/')
+
+          $env:ERP_STATIC_ROOT = (
+            Join-Path $env:GITHUB_WORKSPACE "backend/staticfiles"
+          ).Replace('\', '/')
+
+          caddy validate `
+            --config installer/windows/config/Caddyfile.https.template `
+            --adapter caddyfile
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Configuracion HTTPS no valida"
+          }
