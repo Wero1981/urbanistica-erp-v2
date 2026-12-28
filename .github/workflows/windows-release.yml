@@ -33,6 +33,48 @@ jobs:
           node-version: '22'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Verificar Windows PowerShell 5.1 y seguridad NTFS
+        run: |
+          $ErrorActionPreference = 'Stop'
+
+          $legacy = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          $diagnostic = Join-Path $env:RUNNER_TEMP "test-powershell-security.ps1"
+
+          @'
+          $ErrorActionPreference = 'Stop'
+
+          Write-Host "PowerShell: $($PSVersionTable.PSVersion)"
+          Write-Host "64 bits: $([Environment]::Is64BitProcess)"
+          Write-Host "PSHOME: $PSHOME"
+          Write-Host "PSModulePath: $env:PSModulePath"
+
+          Import-Module Microsoft.PowerShell.Security -ErrorAction Stop
+
+          Get-Module Microsoft.PowerShell.Security |
+            Format-List Name, Version, Path
+
+          $directory = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+
+          try {
+              New-Item -ItemType Directory -Path $directory | Out-Null
+
+              $acl = Get-Acl -LiteralPath $directory
+
+              Set-Acl -LiteralPath $directory -AclObject $acl
+
+              Write-Host "Get-Acl y Set-Acl funcionan correctamente"
+          } finally {
+              if (Test-Path $directory) {
+                  Remove-Item -LiteralPath $directory -Force
+              }
+          }
+          '@ | Set-Content $diagnostic -Encoding UTF8
+
+          & $legacy -NoProfile -NonInteractive -ExecutionPolicy Bypass -File $diagnostic
+
+          if ($LASTEXITCODE -ne 0) {
+              throw "Fallo de compatibilidad con Windows PowerShell 5.1"
+          }
       - name: Construir frontend
         working-directory: frontend
         env:
