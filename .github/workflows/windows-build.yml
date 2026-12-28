@@ -29,7 +29,7 @@ jobs:
       DB_USER: urbanistica_ci
       DB_PASSWORD: CiWindowsTest2026
       DB_HOST: 127.0.0.1
-      DB_PORT: "3307"
+      DB_PORT: "3306"
 
     defaults:
       run:
