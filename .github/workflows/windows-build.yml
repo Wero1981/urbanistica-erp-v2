@@ -79,4 +79,26 @@ jobs:
           Get-ChildItem "C:\Program Files" -Directory |
             Where-Object { $_.Name -match 'MariaDB' }
 
+      - name: Inspect MariaDB service
+        run: |
+          Get-CimInstance Win32_Service -Filter "Name='MySQL'" |
+            Select-Object Name, State, PathName, StartName |
+            Format-List
+
+          Get-NetTCPConnection -State Listen |
+            Where-Object { $_.LocalPort -in @(3306, 3307) } |
+            Format-Table LocalAddress, LocalPort, OwningProcess
+
+          & "C:\Program Files\MariaDB 10.11\bin\mariadb.exe" --version
+
+
+      - name: Verify MariaDB connection
+        run: |
+          $mariadb = "C:\Program Files\MariaDB 10.11\bin\mariadb.exe"
+
+          & $mariadb --host=127.0.0.1 --port=3306 --user=root --connect-timeout=5 --execute="SELECT VERSION(), @@port, @@datadir;"
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "No se pudo establecer la conexion administrativa"
+          }
 
