@@ -1,0 +1,15 @@
+{
+  "id": "/",
+  "name": "Urbanística ERP",
+  "short_name": "Urbanística",
+  "lang": "es-MX",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#F0F4F9",
+  "theme_color": "#202B49",
+  "icons": [
+    { "src": "/urbanistica-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "/urbanistica-512.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
