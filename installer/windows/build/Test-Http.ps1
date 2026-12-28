@@ -36,30 +36,22 @@ try {
         -Uri "http://127.0.0.1:8080/" `
         -TimeoutSec 3
 
-      if ($response.StatusCode -eq 200) {
+      $api = Invoke-WebRequest -Uri "http://127.0.0.1:8080/api/companies/" -TimeoutSec 3 -SkipHttpErrorCheck
+      if ($response.StatusCode -eq 200 -and $api.StatusCode -eq 401) {
         $ready = $true
         break
       }
     } catch {
-      Start-Sleep -Seconds 2
+      Write-Host 'Esperando el inicio de los servidores.'
     }
+    Start-Sleep -Seconds 2
   }
 
   if (-not $ready) {
-    throw "El ERP no esta disponible"
+    throw "ERP no disponible. Frontend $($response.StatusCode), API $($api.StatusCode)"
   }
 
-  Write-Host "Frontend HTTP 200 OK"
-
-  $api = Invoke-WebRequest `
-    -Uri "http://127.0.0.1:8080/api/companies/" `
-    -SkipHttpErrorCheck
-
-  if ($api.StatusCode -ne 401) {
-    throw "Respuesta API inesperada: $($api.StatusCode)"
-  }
-
-  Write-Host "API protegida HTTP 401 OK"
+  Write-Host "Frontend 200 y API protegida 401 OK"
 
   foreach ($path in @(
     "/private/test.pdf",
