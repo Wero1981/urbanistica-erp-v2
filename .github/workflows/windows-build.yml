@@ -18,6 +18,19 @@ jobs:
     runs-on: windows-2022
     timeout-minutes: 20
 
+    env:
+      APP_ENV: development
+      DEMO_SEED_ENABLED: "false"
+      DJANGO_DEBUG: "false"
+      DJANGO_SECRET_KEY: ci-windows-testing-only
+      DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
+      DB_ENGINE: django.db.backends.mysql
+      DB_NAME: urbanistica_ci
+      DB_USER: urbanistica_ci
+      DB_PASSWORD: CiWindowsTest2026
+      DB_HOST: 127.0.0.1
+      DB_PORT: "3307"
+
     defaults:
       run:
         shell: pwsh
@@ -48,3 +61,22 @@ jobs:
           python -c "import MySQLdb; print('mysqlclient OK')"
           python -c "import waitress; print('Waitress OK')"
           python -c "from zoneinfo import ZoneInfo; print(ZoneInfo('America/Mexico_City'))"
+
+      - name: Install MariaDB 10.11
+        run: |
+          choco install mariadb --version=10.11.18 --yes --no-progress
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Error al instalar MariaDB"
+          }
+
+      - name: Verify MariaDB installation
+        run: |
+          Get-Service | Where-Object {
+            $_.Name -match 'MariaDB|MySQL'
+          } | Format-Table Name, Status, StartType
+
+          Get-ChildItem "C:\Program Files" -Directory |
+            Where-Object { $_.Name -match 'MariaDB' }
+
+
