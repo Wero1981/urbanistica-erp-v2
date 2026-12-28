@@ -192,7 +192,7 @@ jobs:
           try {
             $ready = $false
 
-            for ($i = 0; $i -lt 30; $i++) {
+            for ($i = 0; $i -lt 5; $i++) {
               if ($server.HasExited) {
                 throw "Waitress termino inesperadamente"
               }
@@ -484,17 +484,22 @@ jobs:
 
             Write-Host "Certificado raiz generado correctamente"
 
+            curl.exe --version
             $ready = $false
 
             for ($i = 0; $i -lt 30; $i++) {
-              curl.exe --silent --fail `
+              curl.exe --silent --show-error --fail `
+                --ipv4 `
                 --cacert "$certificate" `
                 --connect-timeout 3 `
                 --max-time 5 `
                 --output NUL `
                 "https://localhost:8443/"
 
-              if ($LASTEXITCODE -eq 0) {
+              $curlExitCode = $LASTEXITCODE
+              Write-Host "Curl exit code: $curlExitCode"
+
+              if ($curlExitCode -eq 0) {
                 $ready = $true
                 break
               }
