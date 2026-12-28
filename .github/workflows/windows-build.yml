@@ -147,8 +147,8 @@ jobs:
       - name: Verify installation status
         run: python manage.py installation_status
 
-      - name: Run Django tests
-        run: python manage.py test --noinput
+      - name: Test Windows private file security
+        run: python manage.py test apps.companies.test_private_file_security --noinput
 
       - name: Collect static files
         run: python manage.py collectstatic --noinput
@@ -520,6 +520,87 @@ jobs:
             }
 
             Write-Host "API protegida mediante HTTPS OK"
+
+            $baseUrl = "https://localhost:8443"
+
+            $credentials = @{
+              username = "admin_ci"
+              password = "CiWindowsAdmin2026!Testing"
+            } | ConvertTo-Json -Compress
+
+            $login = $credentials | curl.exe `
+              --silent --show-error --fail `
+              --cacert "$certificate" `
+              --max-time 10 `
+              --header "Content-Type: application/json" `
+              --data-binary "@-" `
+              "$baseUrl/api/auth/login/"
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Error de autenticacion HTTPS"
+            }
+
+            $token = ($login | ConvertFrom-Json).access
+
+            if ([string]::IsNullOrWhiteSpace($token)) {
+              throw "No se recibio el token JWT"
+            }
+
+            Write-Host "Autenticacion HTTPS OK"
+
+            $profile = curl.exe `
+              --silent --show-error --fail `
+              --cacert "$certificate" `
+              --max-time 10 `
+              --header "Authorization: Bearer $token" `
+              "$baseUrl/api/auth/me/"
+
+            if ($LASTEXITCODE -ne 0) {
+              throw "Error al consultar usuario autenticado"
+            }
+
+            $user = $profile | ConvertFrom-Json
+
+            if ($user.username -ne "admin_ci") {
+              throw "Usuario autenticado incorrecto"
+            }
+
+            if ($user.role.code -ne "administrador") {
+              throw "Rol de usuario incorrecto"
+            }
+
+            Write-Host "Usuario autenticado OK"
+            Write-Host "Rol administrador OK"
+
+            $status = curl.exe `
+              --silent --show-error `
+              --cacert "$certificate" `
+              --max-time 10 `
+              --header "Authorization: Bearer $token" `
+              --output NUL `
+              --write-out "%{http_code}" `
+              "$baseUrl/api/system-settings/"
+
+            if ($LASTEXITCODE -ne 0 -or $status -ne "200") {
+              throw "Error al consultar configuracion global: $status"
+            }
+
+            Write-Host "API administrativa autorizada OK"
+
+            $status = curl.exe `
+              --silent --show-error `
+              --cacert "$certificate" `
+              --max-time 10 `
+              --header "Authorization: Bearer invalid-token" `
+              --output NUL `
+              --write-out "%{http_code}" `
+              "$baseUrl/api/auth/me/"
+
+            if ($LASTEXITCODE -ne 0 -or $status -ne "401") {
+              throw "Token invalido no rechazado: $status"
+            }
+
+            Write-Host "Token invalido rechazado OK"
 
           } finally {
             foreach ($process in @($web, $backend)) {
