@@ -9,7 +9,7 @@
 }
 https://{$ERP_HOSTNAME}:{$ERP_HTTPS_PORT} {
 
-    bin 127.0.0.1
+    bind 127.0.0.1
 
     tls internal
 
