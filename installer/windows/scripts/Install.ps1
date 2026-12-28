@@ -176,6 +176,10 @@ try {
     [IO.File]::WriteAllLines("$state\Public\resultado.txt", $result, $utf8)
     $result | Write-Host
 } catch {
+    Write-Warning "PowerShell: $($PSVersionTable.PSVersion)"
+    Write-Warning "PSHOME: $PSHOME"
+    Write-Warning "PSModulePath: $env:PSModulePath"
+    Write-Warning "Tipo de error: $($_.Exception.GetType().FullName)"
     if ($AdminFile -and (Test-Path $settingsPath)) {
         "Error en $($_.InvocationInfo.ScriptName):$($_.InvocationInfo.ScriptLineNumber) - $($_.Exception.Message)" | Set-Content "$state\error.txt"
     }

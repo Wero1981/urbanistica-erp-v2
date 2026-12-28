@@ -1,4 +1,13 @@
 $ErrorActionPreference = 'Stop'
+
+# Utilizar los módulos nativos de Windows PowerShell 5.1.
+if ($PSVersionTable.PSEdition -eq 'Desktop') {
+    $env:PSModulePath = "$PSHOME\Modules"
+}
+
+# Cargar explícitamente el módulo de seguridad.
+Import-Module "$PSHOME\Modules\Microsoft.PowerShell.Security\Microsoft.PowerShell.Security.psd1" -ErrorAction Stop
+
 $state = Join-Path $env:ProgramData 'UrbanisticaERP'
 $utf8 = [Text.UTF8Encoding]::new($false)
 
