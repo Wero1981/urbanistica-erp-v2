@@ -678,16 +678,35 @@ jobs:
 
             Write-Host "Servicio validado: $($config.service.id)"
           }
+
       - name: Install WinSW
         run: |
-          choco install winsw --yes --no-progress
+          $version = "2.12.0"
+          $winswRoot = Join-Path $env:RUNNER_TEMP "winsw"
+          $winswExe = Join-Path $winswRoot "WinSW-x64.exe"
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "Error al instalar WinSW"
+          New-Item -ItemType Directory `
+            -Path $winswRoot -Force | Out-Null
+
+          $url = "https://github.com/winsw/winsw/releases/download/v$version/WinSW-x64.exe"
+
+          Invoke-WebRequest `
+            -Uri $url `
+            -OutFile $winswExe
+
+          if (-not (Test-Path $winswExe)) {
+            throw "No se pudo descargar WinSW"
           }
 
-          Get-Command winsw.exe
-          winsw.exe version
+          & $winswExe version
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "No se pudo ejecutar WinSW"
+          }
+
+          "WINSW_EXE=$winswExe" >> $env:GITHUB_ENV
+
+          Write-Host "WinSW disponible correctamente"
 
       - name: Test Windows service lifecycle
         run: |
@@ -699,19 +718,11 @@ jobs:
 
           $wrapper = Join-Path $serviceRoot "$serviceId.exe"
           $config = Join-Path $serviceRoot "$serviceId.xml"
-
-          $winsw = Get-ChildItem `
-            "$env:ChocolateyInstall/lib/winsw" `
-            -Filter "*.exe" -Recurse |
-            Where-Object { $_.Name -match "winsw" } |
-            Select-Object -First 1
-
-          if (-not $winsw) {
+          if (-not (Test-Path $env:WINSW_EXE)) {
             throw "No se encontro el ejecutable WinSW"
           }
 
-          Copy-Item $winsw.FullName $wrapper
-
+          Copy-Item $env:WINSW_EXE $wrapper
           @"
           <service>
               <id>$serviceId</id>
