@@ -151,3 +151,26 @@ jobs:
       - name: Collect static files
         run: python manage.py collectstatic --noinput
 
+      - name: Initialize ERP installation
+        run: |
+          $password = "CiWindowsAdmin2026!Testing"
+
+          $password | python manage.py initialize_installation `
+            --installation-name "Urbanistica Windows CI" `
+            --first-name "Administrador" `
+            --last-name "Pruebas" `
+            --username "admin_ci" `
+            --email "admin@example.test" `
+            --password-stdin
+
+          if ($LASTEXITCODE -ne 0) {
+            throw "Error al inicializar el ERP"
+          }
+
+      - name: Verify initialized installation
+        run: python manage.py installation_status
+
+      - name: Verify initial administrator
+        run: |
+          python manage.py shell -c "from apps.accounts.models import User; u = User.objects.get(username='admin_ci'); assert u.is_active; assert u.role.code == 'administrador'; assert not u.is_superuser; assert not u.is_staff; assert u.has_usable_password(); print('Administrador inicial OK')"
+
