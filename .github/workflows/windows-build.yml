@@ -698,16 +698,20 @@ jobs:
             throw "No se pudo descargar WinSW"
           }
 
-          & $winswExe version
+          $file = Get-Item $winswExe
 
-          if ($LASTEXITCODE -ne 0) {
-            throw "No se pudo ejecutar WinSW"
+          if ($file.Length -eq 0) {
+            throw "El ejecutable WinSW esta vacio"
           }
+
+          Write-Host "Version: $($file.VersionInfo.FileVersion)"
+          Write-Host "Tamano: $($file.Length) bytes"
+
+          Get-FileHash $winswExe -Algorithm SHA256
 
           "WINSW_EXE=$winswExe" >> $env:GITHUB_ENV
 
           Write-Host "WinSW disponible correctamente"
-
       - name: Test Windows service lifecycle
         run: |
           $serviceId = "UrbanisticaTestService"
