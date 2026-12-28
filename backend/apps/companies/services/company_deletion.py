@@ -230,38 +230,54 @@ def remove_demo_snapshots(company, records, files):
         seed.save(update_fields=["manifest"])
 
 
+def validate_private_file(storage, name):
+    """Valida una ruta privada de forma compatible con Windows y Linux."""
+    storage_root = Path(storage.location)
+    target = Path(storage.path(name))
+
+    relative = target.relative_to(storage_root)
+    root = storage_root.resolve()
+
+    current = root
+
+    for part in relative.parts:
+        current = current / part
+
+        if current.is_symlink() or current.is_junction():
+            raise ValueError("No se permiten enlaces simbólicos ni junctions")
+
+    resolved = target.resolve()
+
+    if resolved == root or not resolved.is_relative_to(root) or resolved.is_dir():
+        raise ValueError("Ruta de archivo no válida")
+
+    return resolved
+
+
 def remove_files(files, failures, company_id):
-    # Los archivos solo se tocan tras confirmar la transacción de la base de datos.
+    # Los archivos solo se tocan tras confirmar la transacción.
     for (_, name), storage in files.items():
         try:
             if isinstance(storage, CompanyDocumentStorage) and not storage.exists(name):
                 if not name.startswith(
-                    (f"companies/{company_id}/", "businesses/movements/")
+                    (
+                        f"companies/{company_id}/",
+                        "businesses/movements/",
+                    )
                 ):
                     raise ValueError("Ruta histórica no reconocida")
-                storage = default_storage
-            root = Path(storage.location).resolve()
-            target = Path(storage.path(name))
 
-            logger.warning(
-                "Diagnóstico de ruta: root=%r, target=%r, resolved=%r, "
-                "same_path=%s, inside_root=%s, is_dir=%s",
-                str(root),
-                str(target),
-                str(target.resolve()),
-                target.resolve() == target,
-                target.is_relative_to(root),
-                target.is_dir(),
-            )
-            if (
-                target.resolve() != target
-                or not target.is_relative_to(root)
-                or target.is_dir()
-            ):
-                raise ValueError("Ruta de archivo no válida")
+                storage = default_storage
+
+            validate_private_file(storage, name)
+
             storage.delete(name)
+
         except Exception:
-            logger.exception("No se pudo retirar el archivo privado %s", name)
+            logger.exception(
+                "No se pudo retirar el archivo privado %s",
+                name,
+            )
             failures.append(name)
 
 
