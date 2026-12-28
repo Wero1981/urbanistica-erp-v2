@@ -383,7 +383,7 @@ jobs:
           } finally {
             foreach ($process in @($web, $backend)) {
               if ($null -ne $process -and -not $process.HasExited) {
-                Stop-Process -Id $process.Id -Force
+                taskkill.exe /PID $process.Id /T /F
               }
             }
 
@@ -650,7 +650,7 @@ jobs:
           } finally {
             foreach ($process in @($web, $backend)) {
               if ($null -ne $process -and -not $process.HasExited) {
-                Stop-Process -Id $process.Id -Force
+                taskkill.exe /PID $process.Id /T /F
               }
             }
 
@@ -788,7 +788,7 @@ jobs:
               if ($LASTEXITCODE -ne 0) {
                 throw "Error al eliminar servicio"
               }
-
+$caddyExe = (Get-Command caddy.exe).Source
               Write-Host "Servicio eliminado OK"
             }
           }
@@ -821,8 +821,19 @@ jobs:
 
           $pythonRoot = python -c "import sys; print(sys.prefix)"
 
-          $caddyExe = (Get-Command caddy.exe).Source
-          $caddyRoot = Split-Path $caddyExe -Parent
+          $caddyExe = Get-ChildItem `
+            "$env:ChocolateyInstall/lib/caddy" `
+            -Filter "caddy.exe" `
+            -File -Recurse |
+            Select-Object -First 1
+
+          if (-not $caddyExe) {
+            throw "No se encontro el ejecutable real de Caddy"
+          }
+
+          $caddyRoot = $caddyExe.DirectoryName
+
+          Write-Host "Caddy real: $($caddyExe.FullName)"
 
           Copy-Item `
             "$templates/Caddyfile.https.template" `
@@ -869,6 +880,29 @@ jobs:
           $certificate = Join-Path `
             $caddyStorage "pki/authorities/local/root.crt"
 
+          Write-Host "Limpiando procesos de pruebas anteriores"
+
+          Get-Process -Name "caddy", "waitress-serve" `
+            -ErrorAction SilentlyContinue |
+            Stop-Process -Force -ErrorAction Stop
+
+          Start-Sleep -Seconds 2
+
+          $occupied = Get-NetTCPConnection `
+            -State Listen `
+            -ErrorAction SilentlyContinue |
+            Where-Object {
+              $_.LocalPort -in @(8000, 8080, 8443)
+            }
+
+          if ($occupied) {
+            $occupied |
+              Format-Table LocalAddress, LocalPort, OwningProcess
+
+            throw "Existen puertos ocupados antes de iniciar los servicios"
+          }
+
+          Write-Host "Puertos disponibles correctamente"
           try {
             & "$scripts/Register-Services.ps1" `
               -ServiceRoot $serviceRoot `
