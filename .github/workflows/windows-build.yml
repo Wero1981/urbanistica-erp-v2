@@ -7,6 +7,7 @@ on:
       - feature/windows-production
     paths:
       - 'backend/**'
+      - 'frontend/**'
       - '.github/workflows/windows-build.yml'
 
 permissions:
@@ -224,4 +225,43 @@ jobs:
             Get-Content $stdout -ErrorAction SilentlyContinue
             Get-Content $stderr -ErrorAction SilentlyContinue
           }
+
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Validate frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: /api
+        run: npm run build
+
+      - name: Verify frontend build
+        working-directory: frontend
+        run: |
+          if (-not (Test-Path "dist/index.html")) {
+            throw "No se genero el frontend"
+          }
+
+          Get-ChildItem dist -Recurse -File |
+            Select-Object Name, Length
+
+      - name: Upload Windows frontend artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: urbanistica-windows-frontend
+          path: frontend/dist/
+          if-no-files-found: error
+          retention-days: 7
 
