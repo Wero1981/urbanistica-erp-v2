@@ -1,0 +1,54 @@
+name: Windows - Instalador de prueba
+on:
+  workflow_dispatch:
+  push:
+    branches: [feature/windows-production]
+    paths:
+      - 'installer/windows/**'
+      - '.github/workflows/windows-release.yml'
+      - 'frontend/**'
+      - 'backend/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installer-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  installer:
+    runs-on: windows-2022
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Construir frontend
+        working-directory: frontend
+        env:
+          VITE_API_URL: /api
+        run: |
+          npm ci
+          if ($LASTEXITCODE) { exit 1 }
+          npm run build
+      - name: Preparar runtime y compilar EXE
+        run: ./installer/windows/build/Build-Installer.ps1 -Output "$env:RUNNER_TEMP/output"
+      - name: Verificar ciclo de vida en runner limpio
+        run: ./installer/windows/build/Test-Installer.ps1 -Installer "$env:RUNNER_TEMP/output/Urbanistica-ERP-Setup.exe"
+      - name: Guardar instalador verificado
+        uses: actions/upload-artifact@v4
+        with:
+          name: Urbanistica-ERP-Setup
+          path: ${{ runner.temp }}/output/
+          if-no-files-found: error
+          retention-days: 7
