@@ -1,4 +1,5 @@
 """Eliminación explícita de datos exclusivos de una empresa inactiva."""
+
 import json
 import logging
 from pathlib import Path
@@ -9,64 +10,130 @@ from django.db import transaction
 from django.db.models import Q
 from rest_framework.exceptions import APIException, ValidationError
 
-from apps.notifications.models import NotificationRuleCompany, Notification, NotificationRead
+from apps.notifications.models import (
+    NotificationRuleCompany,
+    Notification,
+    NotificationRead,
+)
 from apps.businesses.models import (
-    Allocation, Business, Distribution, FinancialCategory, FinancialMovement,
-    FinancialPeriodClose, Participation, Payment,
+    Allocation,
+    Business,
+    Distribution,
+    FinancialCategory,
+    FinancialMovement,
+    FinancialPeriodClose,
+    Participation,
+    Payment,
 )
 from apps.demo.models import DemoSeed
 from apps.properties.models import (
-    Asset, AssetOperation, Property, PropertyDocument, PropertyPayment,
-    PropertySequence, Vehicle, VehiclePayment,
+    Asset,
+    AssetOperation,
+    Property,
+    PropertyDocument,
+    PropertyPayment,
+    PropertySequence,
+    Vehicle,
+    VehiclePayment,
 )
 from ..models import (
-    CompanyAddress, CompanyBankAccount, CompanyContact, CompanyDocument,
-    CompanyPartner, CompanyRepresentative, Person,
+    CompanyAddress,
+    CompanyBankAccount,
+    CompanyContact,
+    CompanyDocument,
+    CompanyPartner,
+    CompanyRepresentative,
+    Person,
 )
 
 from .documents import CompanyDocumentStorage
 
 logger = logging.getLogger(__name__)
 FILE_FIELDS = {
-    CompanyDocument: "file", PropertyDocument: "file", FinancialMovement: "receipt",
-    Participation: "agreement", Payment: "receipt",
+    CompanyDocument: "file",
+    PropertyDocument: "file",
+    FinancialMovement: "receipt",
+    Participation: "agreement",
+    Payment: "receipt",
 }
 
 
 class DeletionConflict(APIException):
     status_code = 409
-    default_detail = "Los datos cambiaron. Cierre el diálogo y vuelva a revisar el resumen."
+    default_detail = (
+        "Los datos cambiaron. Cierre el diálogo y vuelva a revisar el resumen."
+    )
 
 
 def deletion_groups(company):
     # Se incluyen también bajas lógicas, movimientos cancelados y vínculos históricos.
     partners = CompanyPartner.objects.filter(company=company)
     representatives = CompanyRepresentative.objects.filter(company=company)
-    persons = Person.objects.filter(
-        Q(pk__in=partners.values("person_id")) | Q(pk__in=representatives.values("person_id"))
-    ).exclude(
-        pk__in=CompanyPartner.objects.exclude(company=company).values("person_id")
-    ).exclude(
-        pk__in=CompanyRepresentative.objects.exclude(company=company).values("person_id")
+    persons = (
+        Person.objects.filter(
+            Q(pk__in=partners.values("person_id"))
+            | Q(pk__in=representatives.values("person_id"))
+        )
+        .exclude(
+            pk__in=CompanyPartner.objects.exclude(company=company).values("person_id")
+        )
+        .exclude(
+            pk__in=CompanyRepresentative.objects.exclude(company=company).values(
+                "person_id"
+            )
+        )
     )
     # Primero las dependencias. Nunca se recorre hacia los catálogos o usuarios.
     return [
-        ("Lecturas de alertas", NotificationRead.objects.filter(notification__company=company)),
+        (
+            "Lecturas de alertas",
+            NotificationRead.objects.filter(notification__company=company),
+        ),
         ("Alertas", Notification.objects.filter(company=company)),
-        ("Configuraciones de alertas", NotificationRuleCompany.objects.filter(company=company)),
-        ("Pagos de utilidades", Payment.objects.filter(allocation__distribution__business__company=company)),
-        ("Asignaciones", Allocation.objects.filter(distribution__business__company=company)),
+        (
+            "Configuraciones de alertas",
+            NotificationRuleCompany.objects.filter(company=company),
+        ),
+        (
+            "Pagos de utilidades",
+            Payment.objects.filter(allocation__distribution__business__company=company),
+        ),
+        (
+            "Asignaciones",
+            Allocation.objects.filter(distribution__business__company=company),
+        ),
         ("Repartos", Distribution.objects.filter(business__company=company)),
         ("Participaciones", Participation.objects.filter(business__company=company)),
-        ("Ingresos y gastos", FinancialMovement.objects.filter(business__company=company)),
-        ("Cierres financieros", FinancialPeriodClose.objects.filter(business__company=company)),
-        ("Vínculos con inmuebles", Business.properties.through.objects.filter(business__company=company)),
+        (
+            "Ingresos y gastos",
+            FinancialMovement.objects.filter(business__company=company),
+        ),
+        (
+            "Cierres financieros",
+            FinancialPeriodClose.objects.filter(business__company=company),
+        ),
+        (
+            "Vínculos con inmuebles",
+            Business.properties.through.objects.filter(business__company=company),
+        ),
         ("Negocios", Business.objects.filter(company=company)),
         ("Categorías financieras", FinancialCategory.objects.filter(company=company)),
-        ("Documentos de inmuebles", PropertyDocument.objects.filter(property__asset__company=company)),
-        ("Pagos de inmuebles", PropertyPayment.objects.filter(property__asset__company=company)),
-        ("Pagos de vehículos", VehiclePayment.objects.filter(vehicle__asset__company=company)),
-        ("Operaciones patrimoniales", AssetOperation.objects.filter(asset__company=company)),
+        (
+            "Documentos de inmuebles",
+            PropertyDocument.objects.filter(property__asset__company=company),
+        ),
+        (
+            "Pagos de inmuebles",
+            PropertyPayment.objects.filter(property__asset__company=company),
+        ),
+        (
+            "Pagos de vehículos",
+            VehiclePayment.objects.filter(vehicle__asset__company=company),
+        ),
+        (
+            "Operaciones patrimoniales",
+            AssetOperation.objects.filter(asset__company=company),
+        ),
         ("Inmuebles", Property.objects.filter(asset__company=company)),
         ("Vehículos", Vehicle.objects.filter(asset__company=company)),
         ("Activos patrimoniales", Asset.objects.filter(company=company)),
@@ -120,11 +187,16 @@ def build_plan(company, user, *, lock=False):
     if files:
         counts["Archivos exclusivos"] = len(files)
     snapshot = [
-        user.pk, company.pk, company.name, company.updated_at,
+        user.pk,
+        company.pk,
+        company.name,
+        company.updated_at,
         [(model._meta.label_lower, rows) for model, rows in records.items()],
         sorted(files),
     ]
-    token = Signer(salt="companies.permanent-delete").signature(json.dumps(snapshot, default=str))
+    token = Signer(salt="companies.permanent-delete").signature(
+        json.dumps(snapshot, default=str)
+    )
     return {"counts": counts, "token": token}, records, files
 
 
@@ -132,17 +204,29 @@ def remove_demo_snapshots(company, records, files):
     """Retira del manifiesto solo las copias de los registros eliminados."""
     for seed in DemoSeed.objects.select_for_update():
         rows = seed.manifest.get("records", [])
-        if not any(row["model"] == company._meta.label_lower and str(row["pk"]) == str(company.pk) for row in rows):
+        if not any(
+            row["model"] == company._meta.label_lower
+            and str(row["pk"]) == str(company.pk)
+            for row in rows
+        ):
             continue
-        removed = {(model._meta.label_lower, str(row[0])) for model, items in records.items() for row in items}
+        removed = {
+            (model._meta.label_lower, str(row[0]))
+            for model, items in records.items()
+            for row in items
+        }
         removed.add((company._meta.label_lower, str(company.pk)))
-        remaining = [row for row in rows if (row["model"], str(row["pk"])) not in removed]
+        remaining = [
+            row for row in rows if (row["model"], str(row["pk"])) not in removed
+        ]
         if not any(row["model"] == company._meta.label_lower for row in remaining):
             seed.delete()
             continue
         names = {name for _, name in files}
         seed.manifest["records"] = remaining
-        seed.manifest["files"] = [item for item in seed.manifest.get("files", []) if item["name"] not in names]
+        seed.manifest["files"] = [
+            item for item in seed.manifest.get("files", []) if item["name"] not in names
+        ]
         seed.save(update_fields=["manifest"])
 
 
@@ -151,12 +235,29 @@ def remove_files(files, failures, company_id):
     for (_, name), storage in files.items():
         try:
             if isinstance(storage, CompanyDocumentStorage) and not storage.exists(name):
-                if not name.startswith((f"companies/{company_id}/", "businesses/movements/")):
+                if not name.startswith(
+                    (f"companies/{company_id}/", "businesses/movements/")
+                ):
                     raise ValueError("Ruta histórica no reconocida")
                 storage = default_storage
             root = Path(storage.location).resolve()
             target = Path(storage.path(name))
-            if target.resolve() != target or not target.is_relative_to(root) or target.is_dir():
+
+            logger.warning(
+                "Diagnóstico de ruta: root=%r, target=%r, resolved=%r, "
+                "same_path=%s, inside_root=%s, is_dir=%s",
+                str(root),
+                str(target),
+                str(target.resolve()),
+                target.resolve() == target,
+                target.is_relative_to(root),
+                target.is_dir(),
+            )
+            if (
+                target.resolve() != target
+                or not target.is_relative_to(root)
+                or target.is_dir()
+            ):
                 raise ValueError("Ruta de archivo no válida")
             storage.delete(name)
         except Exception:
@@ -168,10 +269,20 @@ def delete_company(company, user, data):
     """Se ejecuta con la empresa bloqueada dentro de transaction.atomic."""
     if company.is_active:
         raise DeletionConflict("Desactive la empresa antes de eliminarla.")
-    if not isinstance(data, dict) or not company.name or data.get("name") != company.name:
-        raise ValidationError({"detail": "El nombre no coincide exactamente con la razón social registrada."})
+    if (
+        not isinstance(data, dict)
+        or not company.name
+        or data.get("name") != company.name
+    ):
+        raise ValidationError(
+            {
+                "detail": "El nombre no coincide exactamente con la razón social registrada."
+            }
+        )
     if data.get("confirmation") != "ELIMINAR":
-        raise ValidationError({"detail": "Escriba ELIMINAR para confirmar la operación."})
+        raise ValidationError(
+            {"detail": "Escriba ELIMINAR para confirmar la operación."}
+        )
     summary, records, files = build_plan(company, user, lock=True)
     if data.get("token") != summary["token"]:
         raise DeletionConflict()
@@ -184,7 +295,9 @@ def delete_company(company, user, data):
         # Si Django intenta borrar una fila adicional en cascada, se revierte todo.
         count, _ = model.objects.filter(pk__in=ids).delete()
         if count != len(ids):
-            raise DeletionConflict("Hay vínculos externos o registros nuevos. No se eliminó la empresa.")
+            raise DeletionConflict(
+                "Hay vínculos externos o registros nuevos. No se eliminó la empresa."
+            )
     company_id = company.pk
     count, _ = company.delete()
     if count != 1:

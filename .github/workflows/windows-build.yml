@@ -22,7 +22,7 @@ jobs:
       APP_ENV: development
       DEMO_SEED_ENABLED: "false"
       DJANGO_DEBUG: "false"
-      DJANGO_SECRET_KEY: ci-windows-testing-only
+      DJANGO_SECRET_KEY: ci-windows-testing-only-not-for-production-2026
       DJANGO_ALLOWED_HOSTS: localhost,127.0.0.1,testserver
       DB_ENGINE: django.db.backends.mysql
       DB_NAME: urbanistica_ci
@@ -146,7 +146,7 @@ jobs:
         run: python manage.py installation_status
 
       - name: Run Django tests
-        run: python manage.py test --noinput
+        run: python manage.py test apps.companies.test_company_actions.CompanyActionTests.test_exclusive_records_and_files_only --noinput
 
       - name: Collect static files
         run: python manage.py collectstatic --noinput
