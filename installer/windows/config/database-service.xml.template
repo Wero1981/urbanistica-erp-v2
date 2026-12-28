@@ -1,6 +1,7 @@
 <service>
     <id>UrbanisticaDB</id>
     <name>Urbanistica ERP - MariaDB</name>
+    <description>Servidor de base de datos de Urbanistica ERP</description>
     <executable>%ERP_DB_ROOT%\bin\mariadbd.exe</executable>
     <arguments>--defaults-file="%ERP_CONFIG_ROOT%\my.ini" --console</arguments>
     <workingdirectory>%ERP_DB_ROOT%</workingdirectory>
