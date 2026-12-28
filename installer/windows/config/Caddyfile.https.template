@@ -1,9 +1,15 @@
 {
     admin off
     skip_install_trust
-}
+    auto_https disable_redirects
 
+    storage file_system {
+        root "{$ERP_CADDY_STORAGE}"
+    }
+}
 https://{$ERP_HOSTNAME}:{$ERP_HTTPS_PORT} {
+
+    bin 127.0.0.1
 
     tls internal
 

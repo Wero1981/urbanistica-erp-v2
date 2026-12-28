@@ -407,10 +407,120 @@ jobs:
             Join-Path $env:GITHUB_WORKSPACE "backend/staticfiles"
           ).Replace('\', '/')
 
+          $env:ERP_CADDY_STORAGE = (
+              Join-Path $env:RUNNER_TEMP "urbanistica-caddy"
+          ).Replace('\', '/')
+
           caddy validate `
             --config installer/windows/config/Caddyfile.https.template `
             --adapter caddyfile
 
           if ($LASTEXITCODE -ne 0) {
             throw "Configuracion HTTPS no valida"
+          }
+      - name: Test trusted HTTPS connection
+        working-directory: ${{ github.workspace }}
+        run: |
+          $env:ERP_HOSTNAME = "localhost"
+          $env:ERP_HTTPS_PORT = "8443"
+
+          $env:ERP_FRONTEND_ROOT = (
+            Join-Path $env:GITHUB_WORKSPACE "frontend/dist"
+          ).Replace('\', '/')
+
+          $env:ERP_STATIC_ROOT = (
+            Join-Path $env:GITHUB_WORKSPACE "backend/staticfiles"
+          ).Replace('\', '/')
+
+          $env:ERP_CADDY_STORAGE = (
+            Join-Path $env:RUNNER_TEMP "urbanistica-caddy"
+          ).Replace('\', '/')
+
+          $web = $null
+          $backend = $null
+
+          try {
+            $backend = Start-Process `
+              -FilePath "waitress-serve.exe" `
+              -ArgumentList "--listen=127.0.0.1:8000", "config.wsgi:application" `
+              -WorkingDirectory "$env:GITHUB_WORKSPACE/backend" `
+              -RedirectStandardError "$env:RUNNER_TEMP/https-backend.log" `
+              -PassThru
+
+            $web = Start-Process `
+              -FilePath "caddy.exe" `
+              -ArgumentList "run", "--config", "installer/windows/config/Caddyfile.https.template", "--adapter", "caddyfile" `
+              -RedirectStandardError "$env:RUNNER_TEMP/caddy-https.log" `
+              -PassThru
+
+            $certificate = Join-Path `
+              $env:ERP_CADDY_STORAGE "pki/authorities/local/root.crt"
+
+            for ($i = 0; $i -lt 30; $i++) {
+              if ($web.HasExited -or $backend.HasExited) {
+                throw "Un servidor termino inesperadamente"
+              }
+
+              if (Test-Path $certificate) {
+                break
+              }
+
+              Start-Sleep -Seconds 2
+            }
+
+            if (-not (Test-Path $certificate)) {
+              throw "No se genero el certificado raiz"
+            }
+
+            Write-Host "Certificado raiz generado correctamente"
+
+            $ready = $false
+
+            for ($i = 0; $i -lt 30; $i++) {
+              curl.exe --silent --fail `
+                --cacert "$certificate" `
+                --connect-timeout 3 `
+                --max-time 5 `
+                --output NUL `
+                "https://localhost:8443/"
+
+              if ($LASTEXITCODE -eq 0) {
+                $ready = $true
+                break
+              }
+
+              Start-Sleep -Seconds 2
+            }
+
+            if (-not $ready) {
+              throw "No se pudo establecer HTTPS confiable"
+            }
+
+            Write-Host "Frontend HTTPS OK"
+
+            $status = curl.exe --silent --show-error `
+              --cacert "$certificate" `
+              --max-time 10 `
+              --output NUL `
+              --write-out "%{http_code}" `
+              "https://localhost:8443/api/companies/"
+
+            if ($LASTEXITCODE -ne 0 -or $status -ne "401") {
+              throw "Respuesta HTTPS API inesperada: $status"
+            }
+
+            Write-Host "API protegida mediante HTTPS OK"
+
+          } finally {
+            foreach ($process in @($web, $backend)) {
+              if ($null -ne $process -and -not $process.HasExited) {
+                Stop-Process -Id $process.Id -Force
+              }
+            }
+
+            Get-Content "$env:RUNNER_TEMP/caddy-https.log" `
+              -ErrorAction SilentlyContinue
+
+            Get-Content "$env:RUNNER_TEMP/https-backend.log" `
+              -ErrorAction SilentlyContinue
           }
