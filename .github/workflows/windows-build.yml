@@ -514,6 +514,40 @@ jobs:
 
             Write-Host "Frontend HTTPS OK"
 
+            $backendReady = $false
+
+            for ($i = 0; $i -lt 15; $i++) {
+              $backend.Refresh()
+
+              if ($backend.HasExited) {
+                throw "Waitress termino inesperadamente: $($backend.ExitCode)"
+              }
+
+              $status = curl.exe --silent --show-error `
+                --ssl-revoke-best-effort `
+                --ipv4 `
+                --cacert "$certificate" `
+                --connect-timeout 2 `
+                --max-time 5 `
+                --output NUL `
+                --write-out "%{http_code}" `
+                "https://localhost:8443/api/companies/"
+
+              if ($LASTEXITCODE -eq 0 -and $status -eq "401") {
+                $backendReady = $true
+                break
+              }
+
+              Write-Host "Esperando Django. HTTP: $status"
+              Start-Sleep -Seconds 1
+            }
+
+            if (-not $backendReady) {
+              throw "Django no esta disponible. Ultimo HTTP: $status"
+            }
+
+            Write-Host "Waitress y Django disponibles"
+
             $status = curl.exe --silent --show-error `
               --ssl-revoke-best-effort `
               --cacert "$certificate" `
