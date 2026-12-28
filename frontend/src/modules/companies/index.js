@@ -10,3 +10,4 @@ export { default as RdvUrbCompanyPeopleForm } from "./components/data/forms/RdvU
 export { rdvUrbCompanyPartnerService } from "./services/rdvUrbCompanyDataService.js";
 export { default as RdvUrbPartnerPage } from "./pages/RdvUrbPartnerPage.jsx";
 export { rdvUrbGetCompanies } from "./services/rdvUrbCompanyService.js";
+export { default as RdvUrbCompanySwitcher } from "./components/RdvUrbCompanySwitcher.jsx";

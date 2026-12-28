@@ -22,11 +22,12 @@ import RdvButton from "../../../shared/components/ui/RdvButton.jsx";
 export default function RdvUrbCompanySearch({
   value,
   onChange,
+  compact = false,
   canCreate,
   onCreate,
 }) {
   return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <div className={compact ? "" : "mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"}>
 
       <div className="relative w-full sm:max-w-md">
         <Search
@@ -40,7 +41,7 @@ export default function RdvUrbCompanySearch({
           onChange={(event) => onChange(event.target.value)}
           placeholder="Buscar empresa por nombre o RFC..."
           aria-label="Buscar empresas"
-          className="w-full rounded-xl border border-border bg-surface py-3 pl-12 pr-4 text-text outline-none transition focus:border-primary"
+          className={`w-full rounded-xl border border-border bg-surface pl-12 pr-4 text-text outline-none transition focus:border-primary ${compact ? "py-2 text-sm" : "py-3"}`}
         />
       </div>
 

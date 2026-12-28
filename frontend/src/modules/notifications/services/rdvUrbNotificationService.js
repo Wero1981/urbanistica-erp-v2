@@ -1,3 +1,4 @@
+import { rdvUrbCompanyAlerts } from "../utils/rdvUrbNotifications.js";
 import { rdvUrbApiClient as api } from "../../../core/http/rdvUrbApiClient.js";
 
 import { rdvUrbGetCompanies } from "../../companies/index.js";
@@ -12,12 +13,16 @@ export const rdvUrbNotificationService = {
     const [{ companies }, rows] = await Promise.all([rdvUrbGetCompanies({ signal }), this.list(view, signal)]);
     return { companies, rows };
   },
-  async list(view, signal) {
+  async companyAlerts(companyId, signal) {
+    const rows = await this.list("active", signal, companyId);
+    return rdvUrbCompanyAlerts(rows, companyId);
+  },
+  async list(view, signal, companyId) {
     const rows = [];
     const path = root + (view === "history" ? "history/" : "");
     for (let page = 1; ; page++) {
-      const params = { page, scope: "all", scheduled: view === "scheduled" || undefined, snoozed: view === "snoozed" || undefined };
-      const { data } = await api.get(path, { params, signal });
+      const params = { page, scope: companyId ? undefined : "all", scheduled: view === "scheduled" || undefined, snoozed: view === "snoozed" || undefined };
+      const { data } = await api.get(path, { params, signal, companyId });
       rows.push(...data.results);
       if (!data.next) return rows;
     }

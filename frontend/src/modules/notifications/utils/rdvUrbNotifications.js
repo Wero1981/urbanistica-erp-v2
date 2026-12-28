@@ -27,3 +27,12 @@ export function rdvUrbAlertDate(value) {
     timeZone: "America/Mexico_City", dateStyle: "short", timeStyle: "short",
   });
 }
+
+// La bandeja de empresa también puede incluir avisos globales de seguridad.
+export function rdvUrbCompanyAlerts(rows, companyId) {
+  if (!companyId) return [];
+  const priorities = Object.keys(RDV_URB_PRIORITIES);
+  return rows
+    .filter(row => String(row.company_id) === String(companyId))
+    .sort((a, b) => priorities.indexOf(a.priority) - priorities.indexOf(b.priority));
+}

@@ -21,6 +21,7 @@ export default function useRdvUrbNotifications(scope, view) {
       try {
         const data = view === "rules" ? await api.rules(scope, signal)
           : view === "summary" ? await api.summary(signal)
+          : view === "company" ? await api.companyAlerts(scope, signal)
           : await api.inbox(view, signal);
         if (!signal.aborted) setResult({ scope, view, data });
       } catch (error) {

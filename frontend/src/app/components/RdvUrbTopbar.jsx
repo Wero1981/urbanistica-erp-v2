@@ -6,11 +6,9 @@ import useRdvUrbGlobalNavigation from "../hooks/useRdvUrbGlobalNavigation.js";
 import { RDV_URB_ROLES, rdvUrbCanAccess } from "../../core/permissions/RDV_URB_ROLES.js";
 import { RdvUrbNotificationBell } from "../../modules/notifications/index.js";
 import useRdvUrbLogout from "../hooks/useRdvUrbLogout.js";
-import { NavLink, useNavigate } from "react-router-dom";
+import { NavLink } from "react-router-dom";
 
 import {
-  Building2,
-  ChevronDown,
   LogOut,
   Menu,
   Settings,
@@ -18,31 +16,21 @@ import {
 } from "lucide-react";
 
 import { useRdvUrbAuth } from "../../core/auth/hooks/useRdvUrbAuth.js";
-import { useRdvUrbCompany } from "../../modules/companies/index.js";
+import { RdvUrbCompanySwitcher } from "../../modules/companies/index.js";
 
 export default function RdvUrbTopbar({ onMenuClick }) {
-  const navigate = useNavigate();
+
   const { alertState, adminState } = useRdvUrbGlobalNavigation();
 
   const { user, role } = useRdvUrbAuth();
 
-  const {
-    activeCompany,
-    clearCompany,
-  } = useRdvUrbCompany();
-
-  const company = activeCompany;
   const { loggingOut, handleLogout } = useRdvUrbLogout();
-
-  function handleChangeCompany() {
-    clearCompany();
-
-    navigate("/seleccionar-empresa");
-  }
 
   return (
     <header className="sticky top-0 z-30 flex h-topbar items-center justify-between gap-4 border-b border-border bg-topbar px-3 lg:px-5">
-      {onMenuClick ? <div className="flex min-w-0 items-center gap-4">
+    {onMenuClick ? (
+      <div className="flex min-w-0 items-center gap-4">
+
         <button
           type="button"
           onClick={onMenuClick}
@@ -52,35 +40,14 @@ export default function RdvUrbTopbar({ onMenuClick }) {
           <Menu size={22} />
         </button>
 
-        <div className="min-w-0">
-          <p className="truncate text-xs text-text-muted">
-            Espacio de trabajo
-          </p>
+        <RdvUrbCompanySwitcher />
 
-          <button
-            type="button"
-            onClick={handleChangeCompany}
-            className="flex w-full max-w-56 items-center gap-2 rounded-lg text-left text-sm font-semibold text-text hover:text-primary sm:max-w-80"
-            title="Cambiar empresa"
-          >
-            <Building2
-              size={17}
-              className="shrink-0 text-secondary"
-            />
-
-            <span className="truncate">
-              {company?.trade_name ||
-                company?.name ||
-                "Empresa activa"}
-            </span>
-
-            <ChevronDown
-              size={15}
-              className="shrink-0 text-text-muted"
-            />
-          </button>
-        </div>
-      </div> : <span className="truncate text-sm font-semibold text-text">Urbanística ERP V2</span>}
+      </div>
+    ) : (
+      <span className="truncate text-sm font-semibold text-text">
+        Urbanística ERP V2
+      </span>
+    )}
 
       <div className="flex shrink-0 items-center gap-2 sm:gap-4">
         <RdvUrbNotificationBell state={alertState}/>

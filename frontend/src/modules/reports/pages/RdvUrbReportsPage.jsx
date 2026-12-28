@@ -224,7 +224,7 @@ export default function RdvUrbReportsPage() {
             />
 
             <RdvUrbReportsAlerts
-              alerts={summary.alerts}
+              companyId={companyId}
             />
 
           </div>

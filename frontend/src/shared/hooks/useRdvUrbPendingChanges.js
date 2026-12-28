@@ -8,7 +8,7 @@ export default function useRdvUrbPendingChanges(dirty, busy = false) {
     if(!dirty && !busy)return;
     function unload(event){event.preventDefault();event.returnValue=true;}
     function guard(event){
-      if(event.type==="click" && (!event.target.closest('a[href],button[title="Cambiar empresa"],button[title="Cerrar sesión"]') || event.ctrlKey || event.metaKey))return;
+      if(event.type==="click" && (!event.target.closest('a[href],button[data-company-navigation],button[title="Cerrar sesión"]') || ((event.ctrlKey || event.metaKey) && event.target.closest("a[href]"))))return;
       if(event.type==="navigate" && (event.navigationType!=="traverse" || !event.cancelable || !event.destination.sameDocument))return;
       if(!canLeave()){
         event.preventDefault();
