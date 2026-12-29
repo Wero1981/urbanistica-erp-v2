@@ -39,5 +39,22 @@ export default function useRdvUrbSystemSettings() {
       setBusy(false);
     }
   }
-  return { data, busy, message, reload, rename };
+  async function download() {
+    setBusy(true);
+    setMessage("");
+    try {
+      const file = await api.certificate();
+      if (file.type !== "application/x-x509-ca-cert") throw new Error();
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(file);
+      link.download = "Urbanistica-CA.crt";
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    } catch {
+      setMessage("No se pudo descargar el certificado público.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return { data, busy, message, reload, rename, download };
 }

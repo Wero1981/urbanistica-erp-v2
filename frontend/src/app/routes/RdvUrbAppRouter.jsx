@@ -1,3 +1,4 @@
+import RdvUrbHeartbeat from "../components/RdvUrbHeartbeat.jsx";
 /**
  * Configuración principal de rutas de Urbanística ERP V2.
  *
@@ -45,7 +46,7 @@ import RdvUrbTopbar from "../components/RdvUrbTopbar.jsx";
 import { RdvUrbNotificationsPage, RdvUrbNotificationSettingsPage } from "../../modules/notifications/index.js";
 import RdvUrbAdministrationLayout from "../layouts/RdvUrbAdministrationLayout.jsx";
 import useRdvUrbGlobalNavigation from "../hooks/useRdvUrbGlobalNavigation.js";
-import { RdvUrbAuditLog } from "../../modules/audit/index.js";
+import { RdvUrbAudit } from "../../modules/audit/index.js";
 import { RdvUrbSystemSettingsPage } from "../../modules/system-settings/index.js";
 import RdvUrbAdministrationPage from "../pages/RdvUrbAdministrationPage.jsx";
 import ModulePlaceholder from "../../pages/ModulePlaceholder.jsx";
@@ -92,6 +93,7 @@ function RdvUrbSessionRoute() {
 
   return (
     <RdvUrbCompanyProvider key={user.id}>
+      <RdvUrbHeartbeat/>
       <Outlet />
     </RdvUrbCompanyProvider>
   );
@@ -353,7 +355,7 @@ function RdvUrbRoutes() {
             <Route path="/administracion" element={<RdvUrbAdministrationRoute/>}>
               <Route index element={<RdvUrbAdministrationPage/>}/>
               <Route path="alertas" element={<RdvUrbNotificationSettingsPage/>}/>
-              <Route path="auditoria" element={<RdvUrbAuditLog/>}/>
+              <Route path="auditoria" element={<RdvUrbAudit/>}/>
               <Route path="sistema" element={<RdvUrbSystemSettingsPage/>}/>
             </Route>
             <Route path="/alertas" element={<RdvUrbNotificationsRoute/>}/>

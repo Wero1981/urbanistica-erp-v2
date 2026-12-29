@@ -310,3 +310,10 @@ CSRF_TRUSTED_ORIGINS = [
 
 # Informe público del instalador y del servicio del anfitrión.
 SYSTEM_REPORT_PATH = os.getenv("ERP_SYSTEM_REPORT_PATH")
+ERP_DEPLOYMENT = os.getenv("ERP_DEPLOYMENT", "").strip().lower()
+ERP_VERSION = os.getenv("ERP_VERSION", "").strip()
+ERP_PUBLIC_URL = os.getenv("ERP_PUBLIC_URL", "").strip()
+ERP_PUBLIC_CA_PATH = os.getenv("ERP_PUBLIC_CA_PATH", "").strip()
+
+# Direcciones o redes de proxies administrados. Sin configuración se ignora X-Forwarded-For.
+TRUSTED_PROXIES = tuple(item.strip() for item in os.getenv("ERP_TRUSTED_PROXIES", "").split(",") if item.strip())

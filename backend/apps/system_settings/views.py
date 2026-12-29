@@ -1,4 +1,5 @@
 from django.db import transaction
+from django.http import Http404, HttpResponse
 from rest_framework import serializers
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -6,6 +7,7 @@ from rest_framework.views import APIView
 from apps.accounts.permissions import IsGlobalAdministrator
 from apps.audit.models import AuditLog
 from apps.audit.services import audit_snapshot, record_event
+from .deployment import public_ca
 from .models import Installation
 from .report import system_report
 
@@ -18,6 +20,15 @@ class SystemSettingsView(APIView):
     permission_classes = (IsGlobalAdministrator,)
 
     def get(self, request):
+        if request.query_params.get("download") == "ca":
+            ca = public_ca()
+            if not ca:
+                raise Http404
+            return HttpResponse(ca[1], content_type="application/x-x509-ca-cert", headers={
+                "Cache-Control": "no-store",
+                "Content-Disposition": 'attachment; filename="Urbanistica-CA.crt"',
+                "X-Content-Type-Options": "nosniff",
+            })
         return Response(system_report(Installation.objects.get(pk=1)), headers={"Cache-Control": "no-store"})
 
     @transaction.atomic

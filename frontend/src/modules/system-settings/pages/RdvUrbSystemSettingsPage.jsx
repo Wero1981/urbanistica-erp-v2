@@ -5,11 +5,14 @@ import RdvSectionHeading from "../../../shared/components/ui/RdvSectionHeading.j
 import RdvUrbButton from "../../../shared/components/workspace/RdvUrbButton.jsx";
 import RdvUrbIconButton from "../../../shared/components/workspace/RdvUrbIconButton.jsx";
 import RdvUrbSystemFields from "../components/RdvUrbSystemFields.jsx";
+import RdvUrbDeviceAccess from "../components/RdvUrbDeviceAccess.jsx";
 import RdvUrbServerNetwork from "../components/RdvUrbServerNetwork.jsx";
 import useRdvUrbSystemSettings from "../hooks/useRdvUrbSystemSettings.js";
 import { rdvUrbSystemDate } from "../utils/rdvUrbSystemValues.js";
 
 const pending = "Pendiente de configuración";
+
+const deployments = { development: "Desarrollo", windows: "Windows nativo", docker: "Docker sobre Linux" };
 
 function RdvUrbGeneral({ data: { general: g }, busy, rename }) {
   const [name, setName] = useState(g.name ?? "");
@@ -28,6 +31,7 @@ function RdvUrbGeneral({ data: { general: g }, busy, rename }) {
     </form>
     <RdvUrbSystemFields fields={[
       ["Identificador permanente", g.installation_id], ["Versión instalada del ERP", g.version],
+      ["Modalidad de despliegue", deployments[g.deployment]],
       ["Ambiente de ejecución", { production: "Producción", staging: "Preproducción", development: "Desarrollo" }[g.environment]],
       ["Fecha de instalación", rdvUrbSystemDate(g.installed_at)], ["Estado del sistema", g.status],
     ]}/>
@@ -48,14 +52,18 @@ function size(bytes) {
     ["B", "KiB", "MiB", "GiB", "TiB"][unit];
 }
 
-function RdvUrbStorage({ data: { storage: s } }) {
+function RdvUrbStorage({ data: { storage: s, general } }) {
   const percent = s.total && s.used != null && s.used <= s.total ? Math.round(100 * s.used / s.total) : null;
   return <>
     <RdvUrbSystemFields fields={[
-      ["Directorio externo de documentos (solo lectura)", s.directory], ["Estado del almacenamiento", s.status],
+      [general.deployment === "docker" ? "Documentos dentro del contenedor" : "Directorio de documentos", s.directory],
+      ...(s.host_directory ? [["Directorio del anfitrión", s.host_directory]] : []),
+      ["Documentos de empresas", s.company_directory], ["Documentos de propiedades", s.property_directory],
+      ["Estado del almacenamiento", s.status],
       ["Permisos de escritura", s.writable], ["Capacidad total", size(s.total)],
       ["Espacio utilizado", size(s.used)], ["Espacio disponible", size(s.available)],
     ]}/>
+    {general.deployment === "docker" && <p>El espacio corresponde al volumen visible desde el contenedor.</p>}
     <RdvUrbProgress label="Utilización" value={percent}/>
   </>;
 }
@@ -63,6 +71,7 @@ function RdvUrbStorage({ data: { storage: s } }) {
 function RdvUrbUpdates({ data: { general, updates: u } }) {
   return <>
     <RdvUrbSystemFields fields={[
+      ["Plataforma", deployments[general.deployment]],
       ["Versión instalada", general.version], ["Versión disponible", u.available_version],
       ["Canal de actualización", u.channel], ["Última comprobación", rdvUrbSystemDate(u.checked_at)],
       ["Estado de actualización", u.status],
@@ -83,18 +92,11 @@ function RdvUrbUpdates({ data: { general, updates: u } }) {
   </>;
 }
 
-function RdvUrbDevices({ data: { devices } }) {
+function RdvUrbDevices({ data, busy, download }) {
   return <>
-    <h3 className="font-semibold">Equipos vinculados</h3>
-    {devices?.map((device, index) => <article key={index} className="rounded-lg border border-border p-3">
-      <RdvUrbSystemFields fields={[
-        ["Nombre del equipo", device.name], ["Versión del Device Agent", device.agent_version],
-        ["Impresoras detectadas", device.printers?.join(", ") ?? null],
-        ["Impresora predeterminada", device.default_printer], ["Conectado", device.connected],
-        ["Última comunicación", rdvUrbSystemDate(device.last_seen)],
-      ]}/>
-    </article>) ?? pending}
-    {devices?.length === 0 && "Sin equipos vinculados."}
+    <RdvUrbDeviceAccess data={data} busy={busy} download={download}/>
+    <h3 className="font-semibold">Impresoras y escáneres</h3>
+    <p>Impresoras · Integración pendiente</p>
     <div><RdvUrbButton variant="secondary" disabled><Download size={16}/>Descargar instalador del Device Agent</RdvUrbButton></div>
     <p>Escáneres · Integración pendiente</p>
   </>;

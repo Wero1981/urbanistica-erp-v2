@@ -1,5 +1,7 @@
+from django.utils import timezone
+
 from apps.accounts.services.session_access import update_session
-from .models import AuditLog
+from .models import AuditLog, Connection
 from .services import record_event
 from .services.denials import api_module, api_reason, api_route, record_denial
 
@@ -35,12 +37,14 @@ class DeniedAccessMiddleware:
         # Una notificación secundaria fallida no cuenta como un nuevo intento.
         browser = match.view_name == "audit:denied" and status == 204
         logout = match.view_name == "audit:logout" and status == 204
-        api = status == 403 and (match.namespace != "audit" or match.url_name == "logs")
+        api = status == 403 and (match.namespace != "audit" or match.url_name in ("logs", "connections"))
         token = getattr(request, "auth", None)
         if token is None or not (browser or api or logout):
             return response
 
         count, revoked = update_session(token, logout=logout)
+        if revoked:
+            Connection.objects.filter(jti=token["jti"], closed_at__isnull=True).update(closed_at=timezone.now())
         if not logout:
             response["X-Access-Attempts"] = str(count)
         if count == 3:

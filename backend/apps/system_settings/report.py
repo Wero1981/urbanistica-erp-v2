@@ -1,11 +1,14 @@
-"""Proyección de datos públicos del anfitrión, sin inspeccionar el contenedor."""
+"""Datos de la instalación y del informe público del anfitrión."""
 import json
 import re
 from ipaddress import IPv4Address, IPv4Network
 from pathlib import Path
+from urllib.parse import urlsplit
 
 from django.conf import settings
 from rest_framework import serializers as s
+
+from .deployment import deployment, public_ca, storage_report
 
 
 class PublicFields(s.Serializer):
@@ -126,19 +129,50 @@ def access_urls(network):
             "alternative_url": url(ip if lan else None)}
 
 
+def configured_network():
+    # Solo orígenes explícitos, sin credenciales ni parámetros en enlaces o QR.
+    try:
+        url = urlsplit(settings.ERP_PUBLIC_URL)
+        host = url.hostname
+        if (url.scheme not in ("http", "https") or not host or len(host) > 253
+                or url.username is not None or url.query or url.fragment or url.path not in ("", "/")
+                or url.port == 0 or not host.isascii()):
+            return {}
+        port = url.port or (443 if url.scheme == "https" else 80)
+        if valid_host(host):
+            return {"dns": host, "protocol": url.scheme, "port": port}
+        ip = IPv4Address(host)
+        if not (ip.is_loopback or ip.is_unspecified or ip.is_multicast or ip.is_link_local):
+            return {"ip": host, "protocol": url.scheme, "port": port,
+                    "primary_url": f"{url.scheme}://{url.netloc}/"}
+    except ValueError:
+        pass
+    return {}
+
+
 def system_report(installation):
     data = read_report(installation)
     network = data.get("network") or {}
+    mode = deployment()
+    configured = configured_network()
+    if configured:
+        # Las comprobaciones del informe solo corresponden a sus direcciones originales.
+        network = {**{k: network[k] for k in ("hostname", "host_os", "autostart") if k in network}, **configured}
     urls = access_urls(network)
+    if configured.get("primary_url"):
+        urls["primary_url"] = configured["primary_url"]
+    ca = public_ca()
     for key in ("dns", "hostname"):
         if network.get(key) and not valid_host(network[key]):
             network[key] = None
     return {
         "general": {"installation_id": str(installation.installation_id), "name": installation.name or None,
-                    "environment": settings.APP_ENV, "version": data.get("version"),
+                    "environment": settings.APP_ENV, "deployment": mode,
+                    "version": settings.ERP_VERSION or data.get("version"),
                     "installed_at": data.get("installed_at"), "status": data.get("status")},
         "network": {**network, **urls},
-        "storage": data.get("storage") or {},
+        "certificate": ca[0] if ca else None,
+        "storage": storage_report(data.get("storage") or {}, mode),
         "updates": data.get("updates") or {},
         "devices": data.get("devices"),
     }

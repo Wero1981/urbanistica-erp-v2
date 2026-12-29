@@ -1,10 +1,9 @@
 """Registro de eventos y cambios confirmados del ERP."""
 
-from ipaddress import ip_address
-
 from django.core.serializers.json import DjangoJSONEncoder
 
 from ..models import AuditLog
+from .client import client_ip, device_info
 
 
 # Solo se admiten campos escalares revisados para cada modelo.
@@ -75,20 +74,6 @@ def _changes(instance, before):
     return ({key: before[key] for key in changed}, {key: after[key] for key in changed})
 
 
-def _connection(request):
-    meta = getattr(request, "META", {})
-    try:
-        address = str(ip_address(meta.get("REMOTE_ADDR", "")))
-    except ValueError:
-        address = None
-    # Evitar guardar cabeceras libres que podrían contener información sensible.
-    agent = meta.get("HTTP_USER_AGENT", "")
-    browsers = (("Edg/", "Edge"), ("OPR/", "Opera"), ("Firefox/", "Firefox"),
-                ("Chrome/", "Chrome"), ("Safari/", "Safari"))
-    browser = next((name for marker, name in browsers if marker in agent), "")
-    return address, browser
-
-
 def record_event(*, module, action, request=None, user=None, company=None,
                  instance=None, before=None, success=None, description=None):
     """Guarda el evento dentro de la transacción del llamador.
@@ -116,7 +101,8 @@ def record_event(*, module, action, request=None, user=None, company=None,
         old_values, new_values = _changes(instance, before)
     elif success and instance is not None and action in (AuditLog.Action.CREATE, AuditLog.Action.UPLOAD):
         new_values = audit_snapshot(instance)
-    address, browser = _connection(request)
+    address = client_ip(request)
+    _, browser = device_info(request)
     event = AuditLog(
         module=module, action=action, success=success,
         user_id=user.pk if user else None,

@@ -5,7 +5,7 @@
 
     <executable>%ERP_PYTHON_ROOT%\python.exe</executable>
 
-    <arguments>-m waitress --listen=127.0.0.1:%ERP_BACKEND_PORT% --trusted-proxy=127.0.0.1 --trusted-proxy-count=1 --trusted-proxy-headers=x-forwarded-proto --clear-untrusted-proxy-headers config.wsgi:application</arguments>
+    <arguments>-m waitress --listen=127.0.0.1:%ERP_BACKEND_PORT% --trusted-proxy=127.0.0.1 --trusted-proxy-count=1 --trusted-proxy-headers="x-forwarded-proto x-forwarded-for" --clear-untrusted-proxy-headers config.wsgi:application</arguments>
 
     <workingdirectory>%ERP_BACKEND_ROOT%</workingdirectory>
 

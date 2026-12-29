@@ -16,7 +16,7 @@ function handleAccess(response) {
   if (state === "preventive_logout" || response.status === 401) {
     rdvUrbSessionStore.clearSession();
     window.dispatchEvent(new CustomEvent("session-expired", { detail: state || "invalid" }));
-  } else if (response.status === 403 && (!response.config.url.startsWith("/audit/") || response.config.url === "/audit/logs/")) {
+  } else if (response.status === 403 && (!response.config.url.startsWith("/audit/") || ["/audit/logs/", "/audit/connections/"].includes(response.config.url))) {
     window.dispatchEvent(new CustomEvent("access-denied", {
       detail: Number(response.headers["x-access-attempts"]) || null,
     }));

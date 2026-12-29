@@ -12,6 +12,7 @@ async function report(path, companyId, data = {}) {
 }
 
 export const rdvUrbActivityService = {
+  heartbeat: companyId => report("heartbeat", companyId),
   selectCompany: companyId => report("select-company", companyId),
   navigate: (destination, companyId) => report(`navigate/${destination}`, companyId),
   denied: (route, companyId) => report("denied", companyId, { route }),
