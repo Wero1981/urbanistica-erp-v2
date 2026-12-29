@@ -62,10 +62,29 @@ jobs:
 
               Set-Acl -LiteralPath $directory -AclObject $acl
 
-              Write-Host "Get-Acl y Set-Acl funcionan correctamente"
+              . "$env:GITHUB_WORKSPACE\installer\windows\scripts\Database.ps1"
+              $file = Join-Path $directory 'aria_log_control'
+              New-Item -ItemType File -Path $file | Out-Null
+              $fileAcl = Get-Acl -LiteralPath $file
+              $fileAcl.SetAccessRuleProtection($true, $true)
+              Set-Acl -LiteralPath $file -AclObject $fileAcl
+
+              # SID de prueba sin servicio registrado.
+              $sid = [Security.Principal.SecurityIdentifier]::new('S-1-5-80-1-2-3-4-5')
+              $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+                  $sid, 'Modify', 'ContainerInherit,ObjectInherit', 'None', 'Allow'))
+              Set-Acl -LiteralPath $directory -AclObject $acl
+              if (Test-ErpDatabaseModify (Get-Acl -LiteralPath $file) $sid) {
+                  throw 'El archivo de prueba debe iniciar sin permiso del servicio'
+              }
+              Grant-ErpDatabaseContents $directory $sid
+              $result = Get-Acl -LiteralPath $file
+              if (!$result.AreAccessRulesProtected -or !(Test-ErpDatabaseModify $result $sid)) {
+                  throw 'Fallo al conceder acceso al archivo protegido'
+              }
           } finally {
               if (Test-Path $directory) {
-                  Remove-Item -LiteralPath $directory -Force
+                  Remove-Item -LiteralPath $directory -Recurse -Force
               }
           }
           '@ | Set-Content $diagnostic -Encoding UTF8

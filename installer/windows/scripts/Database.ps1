@@ -1,3 +1,40 @@
+function Test-ErpDatabaseModify($Acl, $Sid) {
+    $modify = [Security.AccessControl.FileSystemRights]::Modify
+    foreach ($rule in $Acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])) {
+        if ($rule.IdentityReference -eq $Sid -and $rule.AccessControlType -eq 'Allow' -and
+            !($rule.PropagationFlags -band [Security.AccessControl.PropagationFlags]::InheritOnly) -and
+            ($rule.FileSystemRights -band $modify) -eq $modify) {
+            return $true
+        }
+    }
+    return $false
+}
+
+function Grant-ErpDatabaseContents($Directory, $Sid) {
+    foreach ($item in Get-ChildItem -LiteralPath $Directory -Force) {
+        $path = $item.FullName
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) {
+            throw "Enlace no permitido en los datos de MariaDB: $path"
+        }
+
+        $acl = Get-Acl -LiteralPath $path
+        if (!(Test-ErpDatabaseModify $acl $Sid)) {
+            # Los archivos requieren una regla directa sin indicadores de herencia.
+            $inheritance = if ($item.PSIsContainer) { 'ContainerInherit,ObjectInherit' } else { 'None' }
+            $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new(
+                $Sid, 'Modify', $inheritance, 'None', 'Allow'))
+            Set-Acl -LiteralPath $path -AclObject $acl
+            if (!(Test-ErpDatabaseModify (Get-Acl -LiteralPath $path) $Sid)) {
+                throw "Falta permiso de modificacion para UrbanisticaDB en $path"
+            }
+        }
+
+        if ($item.PSIsContainer) {
+            Grant-ErpDatabaseContents $path $Sid
+        }
+    }
+}
+
 function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
     $bin = "$Runtime\MariaDB\bin"
     $data = "$state\Data"
@@ -63,7 +100,10 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
 
     # Asignar permisos al SID del servicio.
     # Los archivos creados por mariadb-install-db pueden tener la herencia desactivada.
-    Grant-ErpAccess $data UrbanisticaDB M -Recurse
+    Grant-ErpAccess $data UrbanisticaDB M
+    $dbSid = [Security.Principal.NTAccount]::new('NT SERVICE\UrbanisticaDB').Translate(
+        [Security.Principal.SecurityIdentifier])
+    Grant-ErpDatabaseContents $data $dbSid
     Grant-ErpAccess "$state\DatabaseConfig" UrbanisticaDB RX
     Grant-ErpAccess "$state\Logs\Database" UrbanisticaDB M
     Grant-ErpAccess "$Runtime\MariaDB" UrbanisticaDB RX

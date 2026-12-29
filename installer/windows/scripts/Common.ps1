@@ -53,14 +53,10 @@ function Protect-ErpDirectory($Path) {
     Set-Acl -LiteralPath $Path -AclObject $acl
 }
 
-function Grant-ErpAccess($Path, $Service, $Rights, [switch]$Recurse) {
+function Grant-ErpAccess($Path, $Service, $Rights) {
     $sid = [Security.Principal.NTAccount]::new("NT SERVICE\$Service").Translate(
         [Security.Principal.SecurityIdentifier]).Value
-    $arguments = @($Path, '/grant:r', "*${sid}:(OI)(CI)$Rights", '/Q')
-    if ($Recurse) {
-        $arguments += @('/T', '/L')
-    }
-    Invoke-Checked icacls.exe $arguments | Out-Null
+    Invoke-Checked icacls.exe @($Path, '/grant:r', "*${sid}:(OI)(CI)$Rights", '/Q') | Out-Null
 }
 
 function Test-ErpOwner($Name, $ServiceRoot) {
