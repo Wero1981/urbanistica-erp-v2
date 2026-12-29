@@ -62,7 +62,8 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
     & "$PSScriptRoot\Register-Services.ps1" @ServiceArgs -DatabaseOnly
 
     # Asignar permisos al SID del servicio.
-    Grant-ErpAccess $data UrbanisticaDB M
+    # Los archivos creados por mariadb-install-db pueden tener la herencia desactivada.
+    Grant-ErpAccess $data UrbanisticaDB M -Recurse
     Grant-ErpAccess "$state\DatabaseConfig" UrbanisticaDB RX
     Grant-ErpAccess "$state\Logs\Database" UrbanisticaDB M
     Grant-ErpAccess "$Runtime\MariaDB" UrbanisticaDB RX
@@ -113,6 +114,8 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
     # Verificar permisos NTFS.
     foreach ($path in @(
         "$state\Data",
+        "$state\Data\aria_log_control",
+        "$state\Data\ibdata1",
         "$state\DatabaseConfig",
         "$state\Logs\Database",
         "$state\Services\UrbanisticaDB",

@@ -127,6 +127,21 @@ function Test-Installed {
         }
     }
 
+    # Comprobar el permiso del servicio en los archivos de Aria e InnoDB.
+    $dbSid = [Security.Principal.NTAccount]::new('NT SERVICE\UrbanisticaDB').Translate(
+        [Security.Principal.SecurityIdentifier])
+    $modify = [Security.AccessControl.FileSystemRights]::Modify
+    foreach ($file in 'aria_log_control', 'ibdata1') {
+        $acl = Get-Acl -LiteralPath "$state\Data\$file"
+        $rules = $acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier])
+        if (!($rules | Where-Object {
+            $_.IdentityReference -eq $dbSid -and $_.AccessControlType -eq 'Allow' -and
+            ($_.FileSystemRights -band $modify) -eq $modify
+        })) {
+            throw "Falta permiso de modificacion para UrbanisticaDB en $file"
+        }
+    }
+
     # Verificar autenticacion.
     $body = @{
         username = 'administrador_prueba'
