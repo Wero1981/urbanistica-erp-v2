@@ -68,8 +68,15 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
     Grant-ErpAccess "$state\Logs\Database" UrbanisticaDB M
     Grant-ErpAccess "$Runtime\MariaDB" UrbanisticaDB RX
 
-    # Iniciar MariaDB.
-    Start-Service UrbanisticaDB
+    # WinSW puede programar un reinicio aunque Start-Service devuelva un error.
+    $startFailure = $null
+    try {
+        Start-Service UrbanisticaDB -ErrorAction Stop
+    } catch {
+        $startFailure = $_
+        Write-Warning $_.Exception.GetBaseException().Message
+        & sc.exe queryex UrbanisticaDB
+    }
 
     # Esperar a que MariaDB acepte conexiones TCP.
     for ($i = 0; $i -lt 60; $i++) {
@@ -77,12 +84,18 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
 
         Write-Host "MariaDB: intento $($i + 1), estado $($service.Status), puerto $port"
 
+        if ($service.Status -eq 'Stopped') {
+            # Dar tiempo a la recuperacion automatica configurada a los 10 segundos.
+            Start-Sleep -Seconds 1
+            continue
+        }
+
         $socket = [Net.Sockets.TcpClient]::new()
 
         try {
             $connection = $socket.ConnectAsync("127.0.0.1", $port)
 
-            if ($connection.Wait(1000) -and $socket.Connected) {
+            if ($connection.Wait(1000) -and $socket.Connected -and $service.Status -eq 'Running') {
                 Write-Host "MariaDB disponible en 127.0.0.1:$port"
                 return
             }
@@ -125,73 +138,28 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
         & icacls.exe $path
     }
 
-    # Mostrar logs de MariaDB sin exponer credenciales.
+    # Filtrar credenciales antes de enviar los registros al log de instalacion.
     if ($env:GITHUB_ACTIONS -eq 'true') {
-        $log = "$state\Logs\Database\mariadb-error.log"
+        foreach ($name in 'mariadb-error.log', 'UrbanisticaDB.err.log', 'UrbanisticaDB.wrapper.log') {
+            $log = "$state\Logs\Database\$name"
+            if (!(Test-Path -LiteralPath $log)) { continue }
 
-        if (Test-Path $log) {
-            Write-Host '=== MariaDB error log ==='
-
-            Get-Content $log -Tail 40 | ForEach-Object {
+            Write-Host "=== DIAGNOSTICO: $log ==="
+            Get-Content -LiteralPath $log -Tail 40 -ErrorAction Continue | ForEach-Object {
                 $line = $_
-
-                foreach ($secret in @(
-                    $Settings.rootKey,
-                    $Settings.setupKey,
-                    $Settings.dbKey,
-                    $Settings.secret
-                )) {
+                foreach ($secret in $Settings.rootKey, $Settings.setupKey, $Settings.dbKey, $Settings.secret) {
                     if ($secret) {
-                        $line = $line.Replace($secret, '[REDACTED]')
+                        $line = $line.Replace([string]$secret, '[REDACTED]')
                     }
                 }
-
-                if ($line -notmatch '(?i)IDENTIFIED BY|PASSWORD|ALTER USER|CREATE USER') {
+                if ($line -notmatch '(?i)PASSWORD|SECRET|IDENTIFIED BY|ALTER USER|CREATE USER|Authorization|Bearer') {
                     Write-Host $line
                 }
             }
-        } else {
-            Write-Warning 'MariaDB no genero el archivo de errores.'
         }
     }
-    # Diagnostico de WinSW y MariaDB.
-if ($env:GITHUB_ACTIONS -eq 'true') {
-    $logs = @(
-        "$state\Logs\Database\UrbanisticaDB.err.log",
-        "$state\Logs\Database\UrbanisticaDB.wrapper.log"
-    )
 
-    foreach ($log in $logs) {
-        if (Test-Path -LiteralPath $log) {
-            Write-Host "=== DIAGNOSTICO: $log ==="
-
-            Get-Content -LiteralPath $log -Tail 40 |
-                ForEach-Object {
-                    $line = $_
-
-                    foreach ($secret in @(
-                        $Settings.rootKey,
-                        $Settings.setupKey,
-                        $Settings.dbKey,
-                        $Settings.secret
-                    )) {
-                        if ($secret) {
-                            $line = $line.Replace(
-                                [string]$secret,
-                                '[REDACTED]'
-                            )
-                        }
-                    }
-
-                    if ($line -notmatch '(?i)PASSWORD|SECRET|IDENTIFIED BY|ALTER USER|CREATE USER|Authorization|Bearer') {
-                        Write-Host $line
-                    }
-                }
-        }
-    }
-}
-    
-
+    if ($startFailure) { throw $startFailure }
     throw 'MariaDB no responde'
 }
 
