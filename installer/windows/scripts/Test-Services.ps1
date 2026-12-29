@@ -23,49 +23,49 @@ foreach ($name in $services) {
     Write-Host "Servicio activo: $name"
 }
 
-$ready = $false
+function Get-ErpLocalStatus([string]$Path) {
+    $result = curl.exe --disable `
+        --silent --show-error `
+        --ipv4 --noproxy localhost `
+        --ssl-revoke-best-effort `
+        --cacert "$Certificate" `
+        --connect-timeout 30 `
+        --max-time 40 `
+        --output NUL `
+        --write-out "%{http_code} TCP=%{time_connect}s TLS=%{time_appconnect}s total=%{time_total}s" `
+        "$BaseUrl$Path"
 
-for ($i = 0; $i -lt 30; $i++) {
-    if (Test-Path $Certificate) {
-        $status = curl.exe `
-            --silent --show-error `
-            --ipv4 `
-            --ssl-revoke-best-effort `
-            --cacert "$Certificate" `
-            --connect-timeout 2 `
-            --max-time 5 `
-            --output NUL `
-            --write-out "%{http_code}" `
-            "$BaseUrl/api/companies/"
+    $code = $LASTEXITCODE
+    Write-Host "GET $BaseUrl$Path curl=$code HTTP=$result"
+    if ($code -ne 0) { return "curl=$code" }
+    return ($result -split ' ')[0]
+}
 
-        if ($LASTEXITCODE -eq 0 -and $status -eq "401") {
-            $ready = $true
-            break
-        }
-
-        Write-Host "Esperando API. HTTP: $status"
+# Esperar el certificado sin consumir intentos de la API.
+$timer = [Diagnostics.Stopwatch]::StartNew()
+while (!(Test-Path -LiteralPath $Certificate -PathType Leaf)) {
+    if ($timer.Elapsed.TotalSeconds -ge 60) {
+        throw "Certificado no encontrado: $Certificate"
     }
-
     Start-Sleep -Seconds 2
 }
 
-if (-not $ready) {
-    throw "La API HTTPS no esta disponible"
+$maxAttempts = 3
+for ($attempt = 1; $attempt -le $maxAttempts; $attempt++) {
+    if ($attempt -gt 1) { Start-Sleep -Seconds 2 }
+    Write-Host "Intento de API $attempt de $maxAttempts"
+    $status = Get-ErpLocalStatus "/api/companies/"
+    if ($status -eq "401") { break }
+}
+
+if ($status -ne "401") {
+    throw "La API HTTPS no esta disponible en $BaseUrl/api/companies/ ($status)"
 }
 
 Write-Host "API HTTPS protegida OK"
 
-$status = curl.exe `
-    --silent --show-error `
-    --ipv4 `
-    --ssl-revoke-best-effort `
-    --cacert "$Certificate" `
-    --max-time 10 `
-    --output NUL `
-    --write-out "%{http_code}" `
-    "$BaseUrl/"
-
-if ($LASTEXITCODE -ne 0 -or $status -ne "200") {
+$status = Get-ErpLocalStatus "/"
+if ($status -ne "200") {
     throw "Frontend HTTPS no disponible: $status"
 }
 
@@ -77,18 +77,9 @@ foreach ($path in @(
     "/company-documents/test.pdf",
     "/property-documents/test.pdf"
 )) {
-    $status = curl.exe `
-        --silent --show-error `
-        --ipv4 `
-        --ssl-revoke-best-effort `
-        --cacert "$Certificate" `
-        --max-time 10 `
-        --output NUL `
-        --write-out "%{http_code}" `
-        "$BaseUrl$path"
-
-    if ($LASTEXITCODE -ne 0 -or $status -ne "404") {
-        throw "Ruta privada no bloqueada: $path"
+    $status = Get-ErpLocalStatus $path
+    if ($status -ne "404") {
+        throw "Ruta privada no bloqueada: $path ($status)"
     }
 
     Write-Host "Ruta privada bloqueada: $path"
