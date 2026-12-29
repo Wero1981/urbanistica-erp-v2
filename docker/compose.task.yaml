@@ -1,0 +1,5 @@
+# Las tareas de instalación solo necesitan la base. Nunca ocupan la IP de Gunicorn.
+services:
+  backend:
+    networks: !override
+      - internal

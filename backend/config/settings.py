@@ -68,27 +68,38 @@ ALLOWED_HOSTS = [
 
 HTTPS_ENABLED = os.getenv("DJANGO_HTTPS_ENABLED", "false").strip().lower() == "true"
 
+HTTPS_REQUIRED = (
+    os.getenv(
+        "DJANGO_HTTPS_REQUIRED",
+        str(HTTPS_ENABLED),
+    )
+    .strip()
+    .lower()
+    == "true"
+)
+
 TRUST_PROXY = os.getenv("DJANGO_TRUST_PROXY", "false").strip().lower() == "true"
 
-if TRUST_PROXY:
+# En Docker, Gunicorn valida el origen con FORWARDED_ALLOW_IPS y fija wsgi.url_scheme.
+if TRUST_PROXY and os.getenv("ERP_DEPLOYMENT") != "docker":
     SECURE_PROXY_SSL_HEADER = (
         "HTTP_X_FORWARDED_PROTO",
         "https",
     )
 
-SECURE_SSL_REDIRECT = HTTPS_ENABLED
+SECURE_SSL_REDIRECT = HTTPS_REQUIRED
 
-SESSION_COOKIE_SECURE = HTTPS_ENABLED
+SESSION_COOKIE_SECURE = HTTPS_REQUIRED
 
-CSRF_COOKIE_SECURE = HTTPS_ENABLED
+CSRF_COOKIE_SECURE = HTTPS_REQUIRED
+
+SECURE_HSTS_SECONDS = 0
 
 SECURE_CONTENT_TYPE_NOSNIFF = True
 
 SESSION_COOKIE_HTTPONLY = True
 
 X_FRAME_OPTIONS = "DENY"
-
-
 # ============================================================
 # DATOS DE DEMOSTRACION
 # ============================================================
@@ -121,18 +132,15 @@ INSTALLED_APPS = [
     "apps.accounts.apps.AccountsConfig",
     "apps.companies.apps.CompaniesConfig",
     "apps.locations.apps.LocationsConfig",
-
     # Aplicaciones de propiedades
     "apps.properties.apps.PropertiesConfig",
     "apps.businesses.apps.BusinessesConfig",
     "apps.demo.apps.DemoConfig",
     "apps.dashboard.apps.DashboardConfig",
-
     # Auditoría y notificaciones
     "apps.audit.apps.AuditConfig",
     "apps.system_settings",
     "apps.notifications.apps.NotificationsConfig",
-
 ]
 
 AUTH_USER_MODEL = "accounts.User"
@@ -254,12 +262,27 @@ COMPANY_DOCUMENT_ROOT = PRIVATE_ROOT / "company-documents"
 
 PROPERTY_DOCUMENT_ROOT = PRIVATE_ROOT / "property-documents"
 
-MAILERS = {
-    "default": {
-        "BACKEND": "django.core.mail.backends.console.EmailBackend",
-    },
-}
+# ============================================================
+# CORREO ELECTRONICO
+# ============================================================
 
+if IS_DEVELOPMENT:
+    MAILERS = {"default": {"BACKEND": "django.core.mail.backends.console.EmailBackend"}}
+else:
+    # El backend SMTP abre la conexión únicamente al enviar un mensaje.
+    MAILERS = {
+        "default": {
+            "BACKEND": "django.core.mail.backends.smtp.EmailBackend",
+            "OPTIONS": {
+                "host": os.getenv("EMAIL_HOST") or "127.0.0.1",
+                "port": int(os.getenv("EMAIL_PORT") or 25),
+                "username": os.getenv("EMAIL_HOST_USER", ""),
+                "password": os.getenv("EMAIL_HOST_PASSWORD", ""),
+                "use_tls": os.getenv("EMAIL_USE_TLS", "false").strip().lower() == "true",
+                "timeout": 10,
+            },
+        },
+    }
 
 # JWT access-only contract used by the V2 frontend.
 REST_FRAMEWORK = {
@@ -316,4 +339,8 @@ ERP_PUBLIC_URL = os.getenv("ERP_PUBLIC_URL", "").strip()
 ERP_PUBLIC_CA_PATH = os.getenv("ERP_PUBLIC_CA_PATH", "").strip()
 
 # Direcciones o redes de proxies administrados. Sin configuración se ignora X-Forwarded-For.
-TRUSTED_PROXIES = tuple(item.strip() for item in os.getenv("ERP_TRUSTED_PROXIES", "").split(",") if item.strip())
+TRUSTED_PROXIES = tuple(
+    item.strip()
+    for item in os.getenv("ERP_TRUSTED_PROXIES", "").split(",")
+    if item.strip()
+)

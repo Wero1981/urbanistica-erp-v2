@@ -3,6 +3,7 @@
 # Urbanistica ERP v2
 # Administrador de ambientes Docker Compose
 
+set +x
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")/../.."
@@ -63,11 +64,15 @@ esac
 
 case "$ACTION" in
 
+    init|doctor)
+        [[ "$ENVIRONMENT" == prod ]] || { echo "Acción exclusiva de producción."; exit 1; }
+        ;;
     config|build|up|status|logs|stop|restart|down)
         ;;
 
     *)
         echo "Acciones disponibles:"
+        echo "  init | doctor (prod)"
         echo "  config"
         echo "  build"
         echo "  up"
@@ -121,27 +126,8 @@ fi
 # EVITAR VARIABLES HEREDADAS DE LA TERMINAL
 # ============================================================
 
-while IFS='=' read -r KEY VALUE; do
-
-    if [[ "$KEY" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
-        unset "$KEY"
-    fi
-
-done < "$ENV_FILE"
-
-unset COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_PROFILES
-unset COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE
-
-# Recuperar archivo Compose seleccionado
-
-COMPOSE_FILE="compose.${ENVIRONMENT}.yaml"
-
-# ============================================================
-# COMANDO BASE
-# ============================================================
-
 COMPOSE=(
-    docker compose
+    env -i "PATH=$PATH" "HOME=$HOME" docker --context default compose
     --project-name "$PROJECT_NAME"
     --env-file "$ENV_FILE"
     -f compose.yaml
@@ -155,35 +141,7 @@ COMPOSE=(
 "${COMPOSE[@]}" config --quiet
 
 "${COMPOSE[@]}" config --format json |
-python3 -c '
-import json
-import sys
-
-project, environment, database, debug, demo = sys.argv[1:]
-
-config = json.load(sys.stdin)
-services = config["services"]
-
-backend = services["backend"]["environment"]
-db = services["db"]["environment"]
-
-checks = {
-    "Proyecto": config["name"] == project,
-    "Ambiente": backend["APP_ENV"] == environment,
-    "Base de datos backend": backend["DB_NAME"] == database,
-    "Base de datos MariaDB": db["MARIADB_DATABASE"] == database,
-    "Debug": backend["DJANGO_DEBUG"].lower() == debug,
-    "Datos demo": backend["DEMO_SEED_ENABLED"].lower() == demo,
-    "Usuario MariaDB": backend["DB_USER"] == db["MARIADB_USER"],
-    "Password MariaDB": backend["DB_PASSWORD"] == db["MARIADB_PASSWORD"],
-}
-
-for name, valid in checks.items():
-    if not valid:
-        raise SystemExit(f"ERROR: Configuracion incorrecta: {name}")
-
-print("Configuracion del ambiente: VALIDADA")
-' "$PROJECT_NAME" "$EXPECTED_ENV" "$EXPECTED_DB" \
+python3 scripts/deployment/validate.py "$PROJECT_NAME" "$EXPECTED_ENV" "$EXPECTED_DB" \
   "$EXPECTED_DEBUG" "$EXPECTED_DEMO"
 
 # ============================================================
@@ -208,7 +166,7 @@ if [ "$ENVIRONMENT" = "prod" ]; then
 
     case "$ACTION" in
 
-        build|up|stop|restart|down)
+        build|up|init|stop|restart|down)
 
             read -r -p "Escribe PRODUCCION para continuar: " CONFIRM
 
@@ -228,6 +186,10 @@ fi
 
 case "$ACTION" in
 
+    init|doctor)
+        source scripts/deployment/production.sh
+        if [[ "$ACTION" == init ]]; then initialize_production; else diagnose_production; fi
+        ;;
     config)
         echo "CONFIGURACION VALIDA"
         ;;
@@ -237,7 +199,12 @@ case "$ACTION" in
         ;;
 
     up)
-        "${COMPOSE[@]}" up -d --wait
+        if [[ "$ENVIRONMENT" == prod ]]; then
+            source scripts/deployment/production.sh
+            start_production
+        else
+            "${COMPOSE[@]}" up -d --wait
+        fi
         ;;
 
     status)
@@ -254,6 +221,9 @@ case "$ACTION" in
 
     restart)
         "${COMPOSE[@]}" restart
+        if [[ "$ENVIRONMENT" == prod ]]; then
+            "${COMPOSE[@]}" up -d --no-recreate --wait
+        fi
         ;;
 
     down)
