@@ -151,6 +151,43 @@ function Start-ErpDatabase($Settings, $Runtime, $ServiceArgs) {
             Write-Warning 'MariaDB no genero el archivo de errores.'
         }
     }
+    # Diagnostico de WinSW y MariaDB.
+if ($env:GITHUB_ACTIONS -eq 'true') {
+    $logs = @(
+        "$state\Logs\Database\UrbanisticaDB.err.log",
+        "$state\Logs\Database\UrbanisticaDB.wrapper.log"
+    )
+
+    foreach ($log in $logs) {
+        if (Test-Path -LiteralPath $log) {
+            Write-Host "=== DIAGNOSTICO: $log ==="
+
+            Get-Content -LiteralPath $log -Tail 40 |
+                ForEach-Object {
+                    $line = $_
+
+                    foreach ($secret in @(
+                        $Settings.rootKey,
+                        $Settings.setupKey,
+                        $Settings.dbKey,
+                        $Settings.secret
+                    )) {
+                        if ($secret) {
+                            $line = $line.Replace(
+                                [string]$secret,
+                                '[REDACTED]'
+                            )
+                        }
+                    }
+
+                    if ($line -notmatch '(?i)PASSWORD|SECRET|IDENTIFIED BY|ALTER USER|CREATE USER|Authorization|Bearer') {
+                        Write-Host $line
+                    }
+                }
+        }
+    }
+}
+    
 
     throw 'MariaDB no responde'
 }
