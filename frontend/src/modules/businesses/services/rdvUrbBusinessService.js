@@ -72,10 +72,6 @@ async listTypes(companyId) {
   async pay(companyId, id, allocationId, payload) { return (await rdvUrbApiClient.post(rdvUrbBusinessPath(id, `allocations/${allocationId}/payments/`), rdvUrbMultipart(payload), { companyId })).data; },
   async partnerSummary(companyId, partner) { return (await rdvUrbApiClient.get("/businesses/partner-summary/", { companyId, params: { partner } })).data; },
   async financialCategories(companyId, id) { return (await rdvUrbApiClient.get(rdvUrbBusinessPath(id, "financial-categories/"), { companyId, params: { include_inactive: true } })).data; },
-  async createFinancialCategory(companyId, id, payload) { return (await rdvUrbApiClient.post(rdvUrbBusinessPath(id, "financial-categories/"), payload, { companyId })).data; },
-  async updateFinancialCategory(companyId, id, categoryId, payload) {
-    return (await rdvUrbApiClient.patch(rdvUrbBusinessPath(id, `financial-categories/${categoryId}/`), payload, { companyId })).data;
-  },
   async periodCloses(companyId, id) {
     return (await rdvUrbApiClient.get(rdvUrbBusinessPath(id, "period-closes/"), { companyId })).data;
   },

@@ -37,7 +37,6 @@ export default function RdvUrbBusinessSheet({
   ));
   const [revision,setRevision]=useState(0);
   const [draft,setDraft]=useState(null);
-  const [catalog,setCatalog]=useState(false);
   const [selecting,setSelecting]=useState(false);
   const formRef=useRef(null);
   const [lastSaved,setLastSaved]=useState(null);
@@ -66,7 +65,6 @@ export default function RdvUrbBusinessSheet({
   function change(next){
     if(!tabs.some(item=>item.key===next) || blocked || !canLeave())return false;
     edit(null);
-    setCatalog(false);
     setTab(next);
     return true;
   }
@@ -100,10 +98,7 @@ export default function RdvUrbBusinessSheet({
   }
   useRdvCaptureShortcuts({
     scope:"business.sheet",sections:tabs,onSection:change,busy:blocked || mutation.busy,
-    onNew:canWrite && !draft ? () => {
-      if(catalog) edit({kind:tab,is_active:true});
-      else create(tab);
-    } : undefined,
+    onNew:canWrite && !draft ? () => create(tab) : undefined,
     onSave:draft?()=>formRef.current?.requestSubmit():undefined,
     onCancel:draft?cancel:()=>navigate(base),
   });
@@ -142,7 +137,7 @@ export default function RdvUrbBusinessSheet({
         </div>)}</dl>
     </section>}
     {tab==="partners" && <RdvUrbParticipations {...common} rows={participations} date={date} setDate={setDate} {...{selecting,setSelecting}}/>}
-    {["income","expense"].includes(tab) && <RdvUrbMovements key={tab} catalog={catalog} setCatalog={setCatalog} onCancelled={retry} {...common} kind={tab} movements={movements} filters={filters[tab]} setFilters={next=>setFilters(current=>({...current,[tab]:next}))} properties={record.properties} periods={periods}/>}
+    {["income","expense"].includes(tab) && <RdvUrbMovements key={tab} onCancelled={retry} {...common} kind={tab} movements={movements} filters={filters[tab]} setFilters={next=>setFilters(current=>({...current,[tab]:next}))} properties={record.properties} periods={periods}/>}
     </div>
     <RdvUrbBottomTabs items={tabs} value={tab} onChange={key=>{if(tab!==key)change(key);}}/>
     <RdvUrbStatusBar actions={finance ? "Utilidad neta "+rdvUrbMoney(totals.net) : null}>

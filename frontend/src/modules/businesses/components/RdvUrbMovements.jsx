@@ -17,7 +17,7 @@ function rdvUrbCorrection(row) {
     const { date, category, description, amount, reference, payment_method, property, recurring } = row;
     return { date, category, description, amount, reference, payment_method, property, recurring, source: row.id };
 }
-export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, companyId, id, canWrite, kind, properties, periods, distributions, draft, setDraft, edit, create, cancel, mutation, saved, formRef, download, filters, setFilters, revision, movements, lastSaved, }) {
+export default function RdvUrbMovements({ onCancelled, companyId, id, canWrite, kind, properties, periods, distributions, draft, setDraft, edit, create, cancel, mutation, saved, formRef, download, filters, setFilters, revision, movements, lastSaved, }) {
     const [expanded, setExpanded] = useState(null);
     const [expandedMonths, setExpandedMonths] = useState({});
     const [expandedDraft, setExpandedDraft] = useState(null);
@@ -69,12 +69,9 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
         setExpandedMonths(previous => ({ ...previous, [`${scope}:${row.date.slice(0, 7)}`]: true }));
         if (!matchesFilters(row))
             setFilters({});
-        setCatalog(false);
         setExpandedDraft(null);
         saved(row, cancelled);
     }
-    const categoryMode = draft?.kind === kind;
-    const showCatalog = draft ? categoryMode : catalog;
     const income = kind === "income";
     const label = income ? "Ingresos" : "Gastos";
     const locked = Boolean(draft || mutation.busy);
@@ -101,17 +98,6 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
         event.preventDefault();
         if (!draft || !canWrite)
             return;
-        if (categoryMode) {
-            const { name, is_active } = draft;
-            mutation.run(() => draft.id ?
-                service.updateFinancialCategory(companyId, id, draft.id, { name, is_active }) :
-                service.createFinancialCategory(companyId, id, { name, is_active, kind }), () => {
-                cancel();
-                query.reload();
-                movements.refresh();
-            });
-            return;
-        }
         if (invalidProperty || protection(draft.date) || !categories.some(item => item.is_active && item.id === draft.category))
             return;
         const payload = { ...draft };
@@ -137,7 +123,7 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
             mutation.run(() => service.cancelMovement(companyId, id, row.id), movementSaved);
         }
     }
-    const editor = draft && !categoryMode && <Fragment key={revision}>
+    const editor = draft && <Fragment key={revision}>
             <RdvUrbEditableRow onCancel={cancel}>
               <td data-label="Fecha"><RdvUrbDateInput label="Fecha" required value={draft.date} onChange={change("date")}/></td>
               <td data-label="Categoría"><RdvUrbCombobox label="Categoría" options={categories.filter(item => item.is_active)} value={draft.category} onChange={change("category")}/></td>
@@ -150,10 +136,10 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
     return <>
     <div className="flex flex-wrap items-center gap-3 px-3 py-1.5">
       <RdvSectionHeading icon={income ? TrendingUp : TrendingDown} shortcut={income ? "Alt+3" : "Alt+4"}>{label}</RdvSectionHeading>
-      {!showCatalog && movements.data && <span className="text-slate-600">
+      {movements.data && <span className="text-slate-600">
         {rows.length === allRows.length ? rows.length : rows.length + " de " + allRows.length} registros
       </span>}
-      {!showCatalog && <form key={JSON.stringify(filters)} onSubmit={event => {
+      <form key={JSON.stringify(filters)} onSubmit={event => {
                 event.preventDefault();
                 const { from, to } = event.currentTarget.elements;
                 if (from.value && to.value && to.value < from.value) {
@@ -173,38 +159,24 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
           <button type="submit">Filtrar</button>
           <button type="reset" onClick={() => setFilters({})}>Limpiar</button>
         </fieldset>
-      </form>}
-      <button disabled={locked} onClick={() => setCatalog(!catalog)} className="ml-auto text-blue-700">{showCatalog ? "Movimientos" : "Categorías"}</button>
-      {canWrite && <button disabled={locked} className="bg-blue-700 text-white" onClick={() => {
-                if (showCatalog)
-                    edit({ kind, is_active: true });
-                else
-                    create(kind);
-            }}>{showCatalog ? "＋ Nueva categoría · Alt+N" : income ? "＋ Nuevo ingreso · Alt+N / Alt+I" : "＋ Nuevo gasto · Alt+N / Alt+G"}</button>}
+      </form>
+      {canWrite && <button disabled={locked} className="ml-auto bg-blue-700 text-white" onClick={() => create(kind)}>
+        {income ? "＋ Nuevo ingreso · Alt+N / Alt+I" : "＋ Nuevo gasto · Alt+N / Alt+G"}
+      </button>}
     </div>
-    {!showCatalog && movements.loading && <p role="status">{movements.data ? "Actualizando movimientos…" : "Cargando movimientos…"}</p>}
-    {!showCatalog && movements.error && <button onClick={() => movements.refresh()}>{movements.error} · Reintentar</button>}
-    {query.loading && showCatalog && <p role="status">Cargando categorías…</p>}
+    {movements.loading && <p role="status">{movements.data ? "Actualizando movimientos…" : "Cargando movimientos…"}</p>}
+    {movements.error && <button onClick={() => movements.refresh()}>{movements.error} · Reintentar</button>}
     {query.error && <button onClick={query.reload}>{query.error} · Reintentar</button>}
-    {draft && !categoryMode && <div className="px-3 py-1 text-amber-800">
+    {draft && <div className="px-3 py-1 text-amber-800">
       {draft.source && <p>{correcting ? "Al guardar se cancelará el movimiento y se registrará la corrección de" : "Nueva corrección del movimiento cancelado"} #{draft.source}. Vuelva a adjuntar el comprobante si corresponde.</p>}
       {invalidProperty && <p role="alert">El inmueble ya no está vinculado. Seleccione otro o quite el vínculo en Detalles.</p>}
       {protection(draft.date) && <p role="alert">{protection(draft.date)}. Elija otra fecha.</p>}
       {draft.category && !categories.some(item => item.is_active && item.id === draft.category) && <p role="alert">Seleccione una categoría activa.</p>}
-      {query.data && !categories.some(item => item.is_active) && <p>Sin categorías activas. Cancele la fila y abra Categorías para habilitar una.</p>}
+      {query.data && !categories.some(item => item.is_active) && <p>Sin categorías activas. Puede habilitarlas en Administración → Catálogos.</p>}
     </div>}
     <form ref={formRef} onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
       <fieldset disabled={mutation.busy} className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {showCatalog ? <RdvUrbEditableTable label={"Categorías de " + label} headers={["Categoría", "Estado", "Acciones"]}>
-          {categoryMode && <RdvUrbEditableRow key={revision} onCancel={cancel}>
-            <td><input aria-label="Nombre" required maxLength={120} value={draft.name ?? ""} onChange={e => change("name")(e.target.value)}/></td>
-            <td><label><input type="checkbox" checked={draft.is_active} onChange={e => change("is_active")(e.target.checked)}/> Activa</label></td>
-          </RdvUrbEditableRow>}
-          {categories.filter(item => item.id !== draft?.id).map(item => <tr key={item.id}>
-            <td>{item.name}</td><td>{item.is_active ? "Activa" : "Inactiva"}</td>
-            <td>{canWrite && <button type="button" disabled={locked} onClick={() => edit(item)}>Editar</button>}</td>
-          </tr>)}
-        </RdvUrbEditableTable> : <RdvUrbEditableTable label={label} className="rdv-urb-movements" headers={["Fecha", "Categoría", "Concepto", "Importe", "Detalles", "Acciones"]}>
+        <RdvUrbEditableTable label={label} className="rdv-urb-movements" headers={["Fecha", "Categoría", "Concepto", "Importe", "Detalles", "Acciones"]}>
           {!draft?.source && editor}
           {groups.map(group => (<Fragment key={group.month}>
               <RdvUrbMonthGroup group={group} expanded={isMonthExpanded(group.month)} disabled={locked} onToggle={() => toggleMonth(group.month)}/>
@@ -241,7 +213,7 @@ export default function RdvUrbMovements({ catalog, setCatalog, onCancelled, comp
           {movements.data && !rows.length && !draft && <tr><td colSpan={6}>
             {allRows.length ? "Sin coincidencias. Limpie los filtros para ver todos los registros." : "Sin movimientos"}
           </td></tr>}
-        </RdvUrbEditableTable>}
+        </RdvUrbEditableTable>
       </fieldset>
     </form>
   </>;
