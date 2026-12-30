@@ -4,7 +4,6 @@ import re
 import sys
 from ipaddress import ip_address, ip_network
 from pathlib import Path
-from urllib.parse import urlsplit
 
 
 def require(condition, field):
@@ -48,36 +47,98 @@ def validate_production(config, backend, db):
             and backend["FORWARDED_ALLOW_IPS"] == proxy, "proxy")
     require(backend["DJANGO_HTTPS_ENABLED"] == backend["DJANGO_TRUST_PROXY"] == "true"
             and backend["DJANGO_HTTPS_REQUIRED"] in ("true", "false"), "HTTPS y proxy")
-    hosts = {host.strip() for host in backend["DJANGO_ALLOWED_HOSTS"].split(",")}
-    require("*" not in hosts and "127.0.0.1" in hosts, "DJANGO_ALLOWED_HOSTS")
-    env = services["caddy"]["environment"]
-    require(env["ERP_HTTP_PORT"] != env["ERP_HTTPS_PORT"], "puertos distintos")
+    validate_sites(services["caddy"], backend)
+
+
+def host_name(value, field):
+    try:
+        address = ip_address(value.strip("[]"))
+    except ValueError:
+        require(len(value) <= 253 and not re.fullmatch(r"[0-9.]+", value)
+                and all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", label)
+                        for label in value.split(".")), field)
+        return value
+    require(not address.is_unspecified and not address.is_multicast and "%" not in value, field)
+    if address.version == 6:
+        require(value.startswith("[") and value.endswith("]"), field)
+        return f"[{address}]"
+    require(value == str(address), field)
+    return value
+
+
+def entries(value, field):
+    values = [part.strip().lower() for part in value.split(",")]
+    require(all(values) and len(values) == len(set(values)), field + " (vacío o duplicado)")
+    return values
+
+
+def validate_sites(caddy, backend):
+    env = caddy["environment"]
+    ports = set()
     origins = {}
+    hosts = {host_name(item, "DJANGO_ALLOWED_HOSTS")
+             for item in entries(backend["DJANGO_ALLOWED_HOSTS"], "DJANGO_ALLOWED_HOSTS")}
+    require("127.0.0.1" in hosts, "DJANGO_ALLOWED_HOSTS (salud del backend)")
     for scheme in ("http", "https"):
-        port = int(env[f"ERP_{scheme.upper()}_PORT"])
-        sites = env[f"ERP_{scheme.upper()}_SITES"].split(",")
-        origins[scheme] = {site.strip() for site in sites}
-        for site in origins[scheme]:
-            require(re.fullmatch(rf"{scheme}://[a-zA-Z0-9.-]+:{port}", site)
-                    and urlsplit(site).hostname in hosts, f"sitio {scheme}")
-        require(f"{scheme}://localhost:{port}" in origins[scheme], "localhost para diagnóstico")
-    require({urlsplit(url).hostname for url in origins["http"]} ==
-            {urlsplit(url).hostname for url in origins["https"]}, "mismos hosts HTTP y HTTPS")
-    if backend.get("ERP_PUBLIC_URL"):
-        require(backend["ERP_PUBLIC_URL"].rstrip("/") in origins["https"], "ERP_PUBLIC_URL")
+        key = f"ERP_{scheme.upper()}_SITES"
+        port = env[f"ERP_{scheme.upper()}_PORT"]
+        require(re.fullmatch(r"[1-9][0-9]{0,4}", port) and int(port) <= 65535
+                and port != "9090" and port not in ports, key + " (puerto)")
+        ports.add(port)
+        sites = {}
+        for site in entries(env[key], key):
+            match = re.fullmatch(rf"{scheme}://(\[[0-9a-f:.]+\]|[a-z0-9.-]+):{port}", site)
+            require(match, key + " (esquema, servidor o puerto)")
+            host = host_name(match[1], key)
+            require(host in hosts, key + " ausente en DJANGO_ALLOWED_HOSTS")
+            require(host not in sites, key + " duplicado")
+            sites[host] = f"{scheme}://{host}:{port}"
+        require("localhost" in sites, key + " requiere localhost")
+        origins[scheme] = sites
+        env[key] = ", ".join(sites.values())
+    addresses = []
+    for host in origins["https"]:
+        try:
+            addresses.append(str(ip_address(host.strip("[]"))))
+        except ValueError:
+            continue
+    require(len(addresses) <= 1, "use una sola IP por puerto HTTPS para clientes sin SNI y nombres DNS adicionales")
+    env["ERP_DEFAULT_SNI"] = addresses[0] if addresses else "localhost"
+    published = caddy["ports"]
+    require(len(published) == 2 and {str(p["published"]) for p in published} == ports
+            and all(str(p["target"]) == str(p["published"]) and p.get("protocol", "tcp") == "tcp"
+                    for p in published), "puertos publicados de Caddy")
+    require(origins["http"].keys() == origins["https"].keys(), "mismos hosts HTTP y HTTPS")
+    require(env["ERP_REDIRECT"] == backend["DJANGO_HTTPS_REQUIRED"], "redirección HTTPS")
+    csrf = "DJANGO_CSRF_TRUSTED_ORIGINS"
+    trusted = set(entries(backend[csrf], csrf))
+    secure = set(origins["https"].values())
+    allowed = secure | set(origins["http"].values())
+    require((secure if env["ERP_REDIRECT"] == "true" else allowed) <= trusted <= allowed, csrf)
+    public = backend.get("ERP_PUBLIC_URL", "")
+    require(not public or public.removesuffix("/") in secure, "ERP_PUBLIC_URL")
 
 
-project, environment, database, debug, demo = sys.argv[1:]
-config = json.load(sys.stdin)
-backend = config["services"]["backend"]["environment"]
-db = config["services"]["db"]["environment"]
-require(config["name"] == project, "proyecto")
-require(backend["APP_ENV"] == environment, "ambiente")
-require(backend["DB_NAME"] == db["MARIADB_DATABASE"] == database, "base de datos")
-require(backend["DJANGO_DEBUG"].lower() == debug, "debug")
-require(backend["DEMO_SEED_ENABLED"].lower() == demo, "demo")
-require(backend["DB_USER"] == db["MARIADB_USER"] and backend["DB_PASSWORD"] == db["MARIADB_PASSWORD"],
-        "credenciales MariaDB")
-if environment == "production":
-    validate_production(config, backend, db)
-print("Configuración del ambiente validada.")
+def main():
+    project, environment, database, debug, demo = sys.argv[1:]
+    config = json.load(sys.stdin)
+    backend = config["services"]["backend"]["environment"]
+    db = config["services"]["db"]["environment"]
+    require(config["name"] == project, "proyecto")
+    require(backend["APP_ENV"] == environment, "ambiente")
+    require(backend["DB_NAME"] == db["MARIADB_DATABASE"] == database, "base de datos")
+    require(backend["DJANGO_DEBUG"].lower() == debug, "debug")
+    require(backend["DEMO_SEED_ENABLED"].lower() == demo, "demo")
+    require(backend["DB_USER"] == db["MARIADB_USER"] and backend["DB_PASSWORD"] == db["MARIADB_PASSWORD"],
+            "credenciales MariaDB")
+    if environment == "production":
+        validate_production(config, backend, db)
+        caddy = config["services"]["caddy"]
+        print(caddy["image"])
+        for key, value in caddy["environment"].items():
+            if key in ("ERP_HTTP_SITES", "ERP_HTTPS_SITES", "ERP_HTTP_PORT", "ERP_HTTPS_PORT", "ERP_REDIRECT", "ERP_DEFAULT_SNI"):
+                print(f"{key}={value}")
+
+
+if __name__ == "__main__":
+    main()

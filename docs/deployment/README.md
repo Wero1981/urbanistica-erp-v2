@@ -31,6 +31,7 @@ Solo Caddy publica los puertos HTTP y HTTPS. Restrinja ambos en el perímetro de
    bash scripts/deployment/compose.sh prod config
    docker pull mariadb:10.11
    docker pull caddy:2.10-alpine
+   bash scripts/deployment/compose.sh prod config
    bash scripts/deployment/compose.sh prod build
    bash scripts/deployment/compose.sh prod init
    bash scripts/deployment/compose.sh prod doctor
@@ -39,9 +40,11 @@ Solo Caddy publica los puertos HTTP y HTTPS. Restrinja ambos en el perímetro de
 5. Para una VM desconectada, construya y descargue antes las cuatro imágenes en un equipo de la misma arquitectura. Transfiéralas con `docker image save` y `docker image load`, verificando SHA-256 por un canal independiente. Lleve también la configuración, los scripts y los archivos montados. Omita pull y build en el destino. Una vez preparado el host, los servicios y la CA interna funcionan sin Internet.
 6. Confirme las operaciones sensibles escribiendo PRODUCCION. En init introduzca los datos de la instalación, el nombre, apellidos, usuario y correo. Django solicita la contraseña dos veces sin eco. No se crea un superusuario técnico. No abra el acceso de los usuarios antes de finalizar doctor. Si ya ejecutó up y falta el administrador, vuelva a ejecutar init en una terminal interactiva. El diagnóstico devolverá un código de error hasta completar ese paso.
 
+El primer `prod config` valida el modelo de Compose y las variables. Si falta la imagen de Caddy, indica que la comprobación del archivo está pendiente. Con la imagen local ejecuta `caddy validate` en un contenedor temporal sin red ni acceso a los volúmenes de producción. Tanto `init` como `up` descargan la imagen si falta y exigen que esa validación pase antes de acceder a MariaDB. Un archivo válido todavía puede fallar al arrancar por conflictos de puertos, DNS o permisos.
+
 ### Inicialización e idempotencia
 
-El script usa el contexto local default, nombres de proyecto fijos y un entorno limpio. Exige permisos 600, rechaza enlaces simbólicos y valida la configuración sin imprimir secretos. El bloqueo de init evita arranques simultáneos sobre el mismo archivo. Compose crea redes y volúmenes, espera a MariaDB y usa tareas temporales conectadas únicamente a internal mediante `docker/compose.task.yaml` para check --deploy, migrate, collectstatic e import_postal_code. La importación valida el catálogo, omite claves existentes y no borra registros. Consume memoria durante la validación.
+El script usa el contexto local default, nombres de proyecto fijos y un entorno limpio. Exige permisos 600, rechaza enlaces simbólicos y valida la configuración sin imprimir secretos. El bloqueo compartido de init y up evita arranques simultáneos sobre el mismo archivo. Compose crea redes y volúmenes, espera a MariaDB y usa tareas temporales conectadas únicamente a internal mediante `docker/compose.task.yaml` para check --deploy, migrate, collectstatic e import_postal_code. La importación valida el catálogo, omite claves existentes y no borra registros. Consume memoria durante la validación.
 
 | Datos | Origen |
 |---|---|
@@ -67,6 +70,10 @@ ERP_HTTPS_SITES=https://localhost:8444, https://erp.example.test:8444
 DJANGO_CSRF_TRUSTED_ORIGINS=http://localhost:8083,https://localhost:8444,http://erp.example.test:8083,https://erp.example.test:8444
 ERP_PUBLIC_URL=https://erp.example.test:8444
 ```
+
+Escriba cada sitio como `esquema://servidor:puerto`. Las dos listas de Caddy aceptan comas con o sin espacios. El script entrega a Caddy una coma y un espacio entre sitios. Use siempre el script para aplicar la configuración. Las listas de Django se conservan tal como están. Incluya el mismo conjunto de servidores en HTTP y HTTPS, sin duplicados, entradas vacías ni punto y coma. Los puertos deben ser distintos, entre 1 y 65535, excepto 9090 reservado para salud interna.
+
+Para usar nombre e IP simultáneamente, agregue la IP de la VM a DJANGO_ALLOWED_HOSTS y un sitio con esa IP a cada lista y a los orígenes CSRF. Conserve el loopback de la plantilla para la salud del backend. Use una sola IP literal en las listas de sitios y tantos nombres DNS como necesite. Los clientes que se conectan por IP suelen omitir el nombre del servidor en TLS (SNI). Detrás de Docker, Caddy ve la dirección interna del contenedor. Por ello el script deriva ERP_DEFAULT_SNI de la IP configurada y la usa para elegir el certificado en esa conexión. No configure esa variable a mano. Puede consultar la IP de la interfaz LAN con `ip -br address`. Evite las interfaces de Docker. Si DHCP cambia la IP, actualice las listas, la URL pública si corresponde y el DNS. Ejecute config, up y doctor. Los certificados de los sitios nuevos se emiten con la CA persistente. En los clientes use el nombre o la IP de la VM, nunca localhost.
 
 Cambie los puertos también en sitios, orígenes y URL pública. No use rutas ni barra final en los orígenes, ni asteriscos en los hosts. CORS_ALLOWED_ORIGINS puede quedar vacío con frontend y API del mismo origen. ERP_PUBLIC_URL se usa para copiar y generar QR. ERP_VERSION es opcional y debe corresponder al artefacto instalado.
 
@@ -106,7 +113,22 @@ curl --cacert Urbanistica-CA.crt https://erp.example.test:8444/
 
 ## Operación y recuperación
 
-Use `bash scripts/deployment/compose.sh prod ACCION`. config valida, build reconstruye las imágenes de la aplicación, init prepara la instalación, up aplica configuración y arranca, status lista salud, logs muestra las últimas 100 líneas, restart reinicia sin aplicar variables nuevas, stop detiene sin retirar datos. doctor comprueba salud, Django, migraciones, certificados, HTTP, HTTPS, rutas, catálogos y ausencia de DemoSeed. No comparta registros sin revisarlos. Dev y staging usan sus propios proyectos y archivos.
+Use `bash scripts/deployment/compose.sh prod ACCION`. config valida, build reconstruye las imágenes de la aplicación, init prepara la instalación, up aplica configuración y arranca, status lista salud, logs resume eventos reconocidos entre las últimas 100 líneas de cada servicio, restart reinicia sin aplicar variables nuevas, stop detiene sin retirar datos. doctor comprueba salud, Django, migraciones, certificados, HTTP, HTTPS, rutas, catálogos y ausencia de DemoSeed. No comparta registros sin revisarlos. Dev y staging usan sus propios proyectos y archivos.
+
+### Continuar después de una instalación parcial
+
+Si la base, las migraciones, el catálogo y el administrador terminaron y falló Caddy, mantenga la misma carpeta, proyecto, credenciales, imágenes y volúmenes. Tras respaldar y actualizar los scripts revisados, corrija únicamente las variables de red necesarias. Si el único problema era la coma sin espacio, el script ya la normaliza.
+
+```bash
+bash scripts/deployment/compose.sh prod config
+bash scripts/deployment/compose.sh prod status
+bash scripts/deployment/compose.sh prod up
+bash scripts/deployment/compose.sh prod doctor
+```
+
+`up` conserva el contenedor de MariaDB, consulta el estado de la instalación, aplica las variables a los servicios y exporta otra vez el certificado público y comprueba las rutas HTTP y HTTPS desde el servidor. Si la primera instalación se interrumpió antes de crear el administrador o completar migraciones, use `prod init` en una terminal. Puede repetirlo con la base original. No use restart para aplicar nuevas variables ni borre volúmenes. Si no reconoce una instalación que ya tenía administrador, compruebe el proyecto, la base y las credenciales originales antes de introducir datos.
+
+Ante un fallo, revise el servicio, estado, salud, código de salida y los últimos eventos reconocidos. Se omite el texto libre para proteger credenciales. Si aparece un puerto ocupado, compruebe `sudo ss -ltnp` y elija puertos libres coherentes con la configuración. Si falla la CA, verifique los montajes de caddy_data y public_data sin copiar claves privadas. Doctor comprueba desde el servidor cada dirección HTTP y HTTPS, incluido el certificado correspondiente. Repita la prueba HTTPS desde otro equipo con la CA verificada para comprobar DNS y cortafuegos de la LAN.
 
 | Volumen con prefijo urbanistica_prod_ | Política de respaldo |
 |---|---|
@@ -120,6 +142,17 @@ Use `bash scripts/deployment/compose.sh prod ACCION`. config valida, build recon
 Antes de cambios detenga escrituras, respalde datos, configuración privada, Caddy e imágenes identificadas por versión y digest. Ensaye la restauración en una VM aislada. En un fallo conserve los originales, restaure un conjunto consistente y ejecute config, up y doctor. Si cambió el esquema, no vuelva solo a la imagen anterior. Restaure también la base y documentos compatibles. Perder caddy_data obliga a redistribuir la nueva CA.
 
 ERP_BACKEND_IMAGE y ERP_FRONTEND_IMAGE admiten etiquetas versionadas. Para una futura entrega desde GitHub Actions, GHCR privado y Releases, exija autorización administrativa, respaldo previo, verificación de firma y digest, migraciones revisadas y un plan de reversión. No hay actualizador, publicación ni acceso al daemon desde la aplicación.
+
+### Pruebas de despliegue
+
+Ejecute `python3 -B -m unittest discover scripts/deployment/tests` para validar las listas y el filtrado de diagnósticos sin Docker. Para las pruebas de integración use una VM de pruebas con las cuatro imágenes locales, Python con pexpect, curl y los demás requisitos de instalación.
+
+```bash
+python3 scripts/deployment/tests/integration.py --clean
+python3 scripts/deployment/tests/integration.py
+```
+
+Cada ejecución crea un proyecto temporal con secretos nuevos, puertos locales aleatorios y resolución de erp.test solo en curl. La segunda provoca un conflicto de puerto, libera el puerto y verifica la recuperación, la repetición de init y la persistencia de la CA. Al finalizar se retiran los contenedores y redes del proyecto temporal. Se conservan sus volúmenes y la carpeta privada indicada al inicio. Reserve espacio para esos datos.
 
 ### Diagnóstico y lista de aceptación
 

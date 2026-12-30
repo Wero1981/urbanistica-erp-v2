@@ -2,6 +2,8 @@
 	admin off
 	auto_https disable_redirects
 	skip_install_trust
+	# Los clientes que acceden por IP suelen omitir SNI.
+	default_sni {$ERP_DEFAULT_SNI:localhost}
 }
 
 http://127.0.0.1:9090 {
