@@ -72,7 +72,7 @@ export default function RdvUrbPropertyForm({ property, types = [], category = "p
                 </> : <>
                   <RdvUrbField name="code" label="Identificador automático" value={property?.asset?.code || "Se asignará al guardar"} readOnly />
                   <RdvUrbField name="name" label="Nombre del inmueble" value={values.asset.name} onChange={(value) => changeAsset("name", value)} readOnly={readOnly} disabled={saving} required maxLength={200} />
-                  {field("property_type", "Tipo de inmueble", { required: !property?.id, readOnly: readOnly || Boolean(property?.id), options: [{ value: "", label: "Seleccione un tipo" }, ...(property?.id && !types.some((type) => String(type.id) === String(values.property_type)) ? [{ value: values.property_type, label: `Tipo registrado (${values.property_type})` }] : []), ...types.map((type) => ({ value: String(type.id), label: type.name }))] })}
+                  {field("property_type", "Tipo de inmueble", { required: !property?.id, readOnly: readOnly || Boolean(property?.id), options: [{ value: "", label: "Seleccione un tipo" }, ...(property?.id && !types.some((type) => String(type.id) === String(values.property_type)) ? [{ value: values.property_type, label: property.property_type_name ?? `Tipo registrado (${values.property_type})` }] : []), ...types.map((type) => ({ value: String(type.id), label: type.name }))] })}
                 </>}
               </RdvUrbFormGrid>
             </RdvUrbFormSection>

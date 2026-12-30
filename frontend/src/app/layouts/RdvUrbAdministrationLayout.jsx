@@ -1,4 +1,4 @@
-import { ArrowLeft, BellRing, ClipboardList, Settings, Users } from "lucide-react";
+import { ArrowLeft, LibraryBig, BellRing, ClipboardList, Settings, Users } from "lucide-react";
 import { Link, NavLink, Outlet } from "react-router-dom";
 import RdvUrbWorkspace from "../../shared/components/workspace/RdvUrbWorkspace.jsx";
 import RdvUrbPageHeader from "../../shared/components/workspace/RdvUrbPageHeader.jsx";
@@ -6,6 +6,7 @@ import useRdvUrbGlobalNavigation from "../hooks/useRdvUrbGlobalNavigation.js";
 
 const sections = [
   ["/administracion", "Usuarios y roles", Users],
+  ["/administracion/catalogos", "Catálogos", LibraryBig],
   ["/administracion/alertas", "Configuración de alertas", BellRing],
   ["/administracion/auditoria", "Auditoría", ClipboardList],
   ["/administracion/sistema", "Configuración del sistema", Settings],

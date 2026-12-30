@@ -3,6 +3,7 @@ from apps.locations.validators import validate_postal_code
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.db import transaction
 from rest_framework import serializers
+from apps.catalogs.serializers import ActiveCatalogReference
 
 from apps.companies.models import Company
 
@@ -47,14 +48,15 @@ class PropertySerializer(serializers.ModelSerializer):
     asset = AssetSerializer()
     payments = PropertyPaymentSerializer(many=True, required=False)
     documents = PropertyDocumentSerializer(many=True, read_only=True)
-    property_type = serializers.PrimaryKeyRelatedField(
-        queryset=PropertyType.objects.filter(is_active=True),
+    property_type_name = serializers.CharField(source="property_type.name", read_only=True)
+    property_type = ActiveCatalogReference(
+        queryset=PropertyType.objects.all(),
     )
 
     class Meta:
         model = Property
         fields = (
-            "id", "asset", "property_type", "postal_code", "state",
+            "id", "asset", "property_type", "property_type_name", "postal_code", "state",
             "municipality", "neighborhood", "street", "exterior_number",
             "interior_number", "land_area", "construction_area", "levels",
             "physical_details", "cadastral_key", "acquisition_date", "seller",

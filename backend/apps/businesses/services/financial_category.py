@@ -3,6 +3,7 @@
 from django.db import transaction
 
 from apps.businesses.models import FinancialCategory
+from apps.companies.models import Company
 
 
 INCOME_CATEGORIES = (
@@ -42,6 +43,7 @@ EXPENSE_CATEGORIES = (
 def initialize_financial_categories(company):
     """Registra las categorías iniciales sin duplicar registros."""
 
+    Company.objects.select_for_update().get(pk=company.pk)
     created_count = 0
 
     categories = (
@@ -51,16 +53,14 @@ def initialize_financial_categories(company):
 
     for kind, names in categories:
         for name in names:
-            category, created = FinancialCategory.objects.get_or_create(
-                company=company,
-                name=name,
-                kind=kind,
-                defaults={
-                    "is_active": True,
-                },
-            )
-
+            rows = company.financial_categories.filter(kind=kind)
+            if rows.filter(seed_name=name).exists():
+                continue
+            category, created = rows.get_or_create(company=company, kind=kind, name=name,
+                                                   defaults={"seed_name": name})
             if created:
                 created_count += 1
+            elif category.seed_name is None:
+                rows.filter(pk=category.pk).update(seed_name=name)
 
     return created_count

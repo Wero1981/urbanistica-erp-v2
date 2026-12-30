@@ -27,7 +27,7 @@ export function rdvUrbFilterProperties(records, typeNames, filters) {
       if (minimum !== "" && area < Number(minimum)) return false;
       if (maximum !== "" && area > Number(maximum)) return false;
     }
-    return !query || [row.asset?.code, row.asset?.name, typeNames.get(typeId), row.street,
+    return !query || [row.asset?.code, row.asset?.name, typeNames.get(typeId) ?? row.property_type_name, row.street,
       row.neighborhood, city, region, row.postal_code, row.cadastral_key]
       .some(value => normalize(value).includes(query));
   });

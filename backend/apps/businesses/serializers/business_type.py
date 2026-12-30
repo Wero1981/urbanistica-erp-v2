@@ -1,11 +1,11 @@
 """Serializador del catálogo de tipo de negocios"""
 
-from rest_framework import serializers
+from apps.catalogs.serializers import GlobalTypeSerializer
 
 from ..models import BusinessType
 
 
-class BusinessTypeSerializer(serializers.ModelSerializer):
+class BusinessTypeSerializer(GlobalTypeSerializer):
     class Meta:
         model = BusinessType
 

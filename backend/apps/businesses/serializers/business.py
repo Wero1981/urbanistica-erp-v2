@@ -1,6 +1,7 @@
 """Serialización de información general de negocios."""
 
 from rest_framework import serializers
+from apps.catalogs.serializers import ActiveCatalogReference
 
 from apps.properties.models import Property
 from apps.companies.services.company_context import get_active_company
@@ -9,8 +10,8 @@ from ..models import Business, BusinessType
 
 
 class BusinessSerializer(serializers.ModelSerializer):
-    business_type = serializers.PrimaryKeyRelatedField(
-        queryset=BusinessType.objects.filter(is_active=True),
+    business_type = ActiveCatalogReference(
+        queryset=BusinessType.objects.all(),
         required=True,
     )
 

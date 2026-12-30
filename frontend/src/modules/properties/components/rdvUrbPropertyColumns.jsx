@@ -12,7 +12,7 @@ function kind(name) {
 }
 
 export function rdvUrbPropertyColumns(vehicle, typeNames) {
-  const type = row => typeNames.get(String(row.property_type));
+  const type = row => typeNames.get(String(row.property_type)) ?? row.property_type_name;
   const address = row => [row.street, row.exterior_number, row.neighborhood, row.municipality].filter(Boolean).join(", ");
   const code = { key: "code", header: "Código", value: row => row.asset.code, render: row => {
     const Icon = vehicle ? Car : kind(type(row))[1];

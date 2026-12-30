@@ -28,10 +28,10 @@ def save_category(company, data, category_id=None):
         raise ValidationError({"kind": "El tipo de una categoría se conserva en el historial."})
     name = data.get("name", category.name if category else None)
     kind = data.get("kind", category.kind if category else None)
-    if rows.filter(name=name, kind=kind).exclude(pk=category_id).exists():
+    if rows.filter(name__iexact=name, kind=kind).exclude(pk=category_id).exists():
         raise ValidationError({"name": "Ya existe una categoría con ese nombre y tipo."})
     if category is None:
-        return rows.create(**data)
+        return company.financial_categories.create(**data)
     for field, value in data.items():
         setattr(category, field, value)
     category.save()

@@ -44,7 +44,7 @@ def module_for(instance):
     if label.startswith("companies."):
         return Module.COMPANIES
     if label.startswith("businesses."):
-        if label in ("businesses.business", "businesses.participation"):
+        if label in ("businesses.business", "businesses.businesstype", "businesses.participation"):
             return Module.BUSINESSES
         return Module.FINANCE
     if label in ("properties.vehicle", "properties.vehiclepayment"):

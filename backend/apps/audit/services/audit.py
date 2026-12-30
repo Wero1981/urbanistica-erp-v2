@@ -31,6 +31,7 @@ _AUDITED_FIELDS = {
     "properties.propertypayment": ("property_id", "method", "date", "amount"),
     "properties.vehiclepayment": ("vehicle_id", "method", "date", "amount"),
     "properties.propertydocument": ("property_id", "slot", "size"),
+    "businesses.businesstype": ("name", "code", "is_active"),
     "businesses.business": ("name", "business_type_id"),
     "businesses.participation": ("business_id", "partner_id", "percentage", "start_date", "end_date"),
     "businesses.distribution": ("business_id", "period_start", "period_end", "total"),

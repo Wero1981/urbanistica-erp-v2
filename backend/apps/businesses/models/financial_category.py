@@ -15,6 +15,8 @@ class FinancialCategory(models.Model):
     )
 
     name = models.CharField(max_length=120)
+    # Identidad de la semilla, independiente del nombre visible.
+    seed_name = models.CharField(max_length=120, null=True, editable=False)
 
     kind = models.CharField(
         max_length=10,
@@ -25,6 +27,8 @@ class FinancialCategory(models.Model):
 
     class Meta:
         constraints = [
+            models.UniqueConstraint(fields=["company", "kind", "seed_name"],
+                                    name="business_unique_category_seed"),
             models.UniqueConstraint(
                 fields=["company", "name", "kind"],
                 name="business_unique_financial_category",

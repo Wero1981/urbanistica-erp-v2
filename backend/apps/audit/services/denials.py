@@ -32,7 +32,7 @@ def api_module(request, response):
     if permission in DESTINATIONS:
         return DESTINATIONS[permission][1]
     path = request.path_info
-    if path.startswith(("/api/system-settings/", "/api/notifications/rules/", "/api/notifications/companies/", "/api/audit/logs/", "/api/audit/connections/", "/api/users/", "/api/auth/role-permissions/")):
+    if path.startswith(("/api/v1/catalogs/", "/api/system-settings/", "/api/notifications/rules/", "/api/notifications/companies/", "/api/audit/logs/", "/api/audit/connections/", "/api/users/", "/api/auth/role-permissions/")):
         return Module.ADMINISTRATION
     if path.startswith("/api/compan"):
         return Module.COMPANIES
